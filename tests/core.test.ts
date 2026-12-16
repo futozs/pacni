@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { encode, MAX_BYTES, TooLongError } from '@/core/encode'
-import { toPdf } from '@/core/render/pdf'
+import { singlePage, toPdf } from '@/core/render/pdf'
 import { createScene } from '@/core/render/scene'
 import { escapeXml, toSvg } from '@/core/render/svg'
 import {
@@ -112,7 +112,7 @@ describe('export', () => {
     const scene = createScene(matrix, { ...defaultStyle, gradient: 'linear', eyeColor: '#7a1f3d' })
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])
     const image = { jpeg, pixelWidth: 1, pixelHeight: 1, x: 5, y: 5, width: 3, height: 3 }
-    const pdf = Buffer.from(toPdf(scene, 50, [image]))
+    const pdf = Buffer.from(toPdf([singlePage(scene, [image], 50)]))
     const text = pdf.toString('latin1')
     const start = Number(/startxref\n(\d+)/.exec(text)?.[1])
     expect(text.slice(start, start + 4)).toBe('xref')

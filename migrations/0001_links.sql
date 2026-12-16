@@ -1,0 +1,8 @@
+CREATE TABLE links (
+  slug TEXT PRIMARY KEY,
+  key_hash TEXT NOT NULL,
+  target TEXT NOT NULL,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;

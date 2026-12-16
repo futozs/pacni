@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { DOTS, EYES, LIMITS, presets, type QrStyle } from '@/core/style'
+import { payloadBytes } from '@/core/encode'
+import { DOTS, EYES, FRAMES, LIMITS, presets, type QrStyle } from '@/core/style'
+import { verify } from '@/core/verify'
 import { readers, render } from './raster'
 
 // 64×64 solid red PNG, the worst case for a logo: it hides everything under it.
@@ -34,11 +36,24 @@ describe.each(Object.entries(payloads))('%s adat, gyenge kamerával is', (_, pay
     check(payload, { dots, logo: LOGO, logoSize: LIMITS.logoMax }),
   )
 
-  test.each(['text', 'box'] as const)('kerettel: %s', (frame) =>
-    check(payload, { frame, label: 'Olvass be' }),
-  )
+  test.each(FRAMES)('kerettel: %s', (frame) => check(payload, { frame, label: 'Olvass be' }))
 
   test('átlátszó háttérrel', () => check(payload, { transparent: true }))
 
   test('a megengedett legkisebb kontraszttal', () => check(payload, { ink: '#767676' }))
 })
+
+test.each(presets.map((preset) => [preset.id, preset.look] as const))(
+  'a kész stílust az oldal saját ellenőrzése sem utasítja el: %s',
+  (_, look) => {
+    const text = `https://pelda.hu/${'abC3x-é'.repeat(40)}`
+    for (const length of [4, 10, 17, 25, 34, 48, 60, 80, 110, 150, 200, 260]) {
+      const data = text.slice(0, length)
+      const { image, scene } = render(data, look)
+      expect([length, verify(image, scene.width, payloadBytes(data))]).toEqual([
+        length,
+        { clean: true, rough: true },
+      ])
+    }
+  },
+)

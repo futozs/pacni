@@ -1,23 +1,32 @@
+import type { PdfImage } from '@/core/render/pdf'
 import type { Scene } from '@/core/render/scene'
 import { toSvg } from '@/core/render/svg'
 import { canvasBlob, drawSvg } from './raster'
 
-export const FORMATS = ['png', 'svg', 'pdf', 'jpg', 'webp'] as const
+export const FORMATS = ['png', 'jpg', 'webp', 'svg', 'pdf', 'eps'] as const
 export type Format = (typeof FORMATS)[number]
 
-export const SIZES = [512, 1024, 2048, 4096] as const
-export const DEFAULT_SIZE = 2048
+export const PIXELS = [512, 1024, 2048, 4096] as const
+export const CENTIMETERS = [2, 3, 4, 5, 6, 8, 10, 15, 20] as const
 
-const PDF_WIDTH_MM = 80
+export interface Size {
+  pixels: number
+  centimeters: number
+}
 
-const pixelsPerModule = (scene: Scene, size: number) =>
-  Math.max(1, Math.floor(size / Math.max(scene.width, scene.height)))
+export const DEFAULT_SIZE: Size = { pixels: 2048, centimeters: 5 }
 
-export const svgFor = (scene: Scene, size = DEFAULT_SIZE) =>
-  toSvg(scene, pixelsPerModule(scene, size))
+export const sizeUnit = (format: Format) =>
+  format === 'svg' ? null : format === 'pdf' || format === 'eps' ? 'centimeters' : 'pixels'
 
-async function pdfImages(scene: Scene) {
-  const paper = scene.background ?? '#ffffff'
+const pixelsPerModule = (scene: Scene, pixels: number) =>
+  Math.max(1, Math.floor(pixels / Math.max(scene.width, scene.height)))
+
+export const svgFor = (scene: Scene, pixels = DEFAULT_SIZE.pixels) =>
+  toSvg(scene, pixelsPerModule(scene, pixels))
+
+// PDF and EPS draw the code as paths, only the logo and the label are embedded as pictures.
+export async function embeddedImages(scene: Scene): Promise<PdfImage[]> {
   const regions = []
   if (scene.logo) {
     const { x, y, size } = scene.logo
@@ -25,24 +34,23 @@ async function pdfImages(scene: Scene) {
   }
   if (scene.label) {
     const { y, size } = scene.label
-    const boxed = scene.radius > 0
-    const inset = scene.width * 0.05
+    const inset = scene.width * 0.08
     regions.push({
       x: inset,
-      y: y - size * 0.7,
+      y: y - size * 0.62,
       width: scene.width - inset * 2,
-      height: size * 1.4,
-      only: { ...scene, logo: null, shapes: boxed ? scene.shapes.slice(0, 1) : [] },
+      height: size * 1.24,
+      only: { ...scene, logo: null, shapes: scene.shapes.slice(0, scene.frameShapes) },
     })
   }
   return Promise.all(
     regions.map(async ({ x, y, width, height, only }) => {
-      const scale = 1200 / width
+      const scale = 1000 / width
       const svg = toSvg(only, 1).replace(
         /viewBox="[^"]*" width="[^"]*" height="[^"]*"/,
         `viewBox="${x} ${y} ${width} ${height}" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}"`,
       )
-      const canvas = await drawSvg(svg, paper)
+      const canvas = await drawSvg(svg, scene.background ?? '#ffffff')
       const jpeg = new Uint8Array(
         await (await canvasBlob(canvas, 'image/jpeg', 0.95)).arrayBuffer(),
       )
@@ -52,14 +60,19 @@ async function pdfImages(scene: Scene) {
 }
 
 export async function exportCode(scene: Scene, format: Format, size = DEFAULT_SIZE): Promise<Blob> {
-  const svg = svgFor(scene, size)
+  const svg = svgFor(scene, size.pixels)
   switch (format) {
     case 'svg':
       return new Blob([svg], { type: 'image/svg+xml' })
     case 'pdf': {
-      const { toPdf } = await import('@/core/render/pdf')
-      const pdf = toPdf(scene, PDF_WIDTH_MM, await pdfImages(scene))
-      return new Blob([pdf.slice().buffer], { type: 'application/pdf' })
+      const { singlePage, toPdf } = await import('@/core/render/pdf')
+      const page = singlePage(scene, await embeddedImages(scene), size.centimeters * 10)
+      return new Blob([toPdf([page]).slice().buffer], { type: 'application/pdf' })
+    }
+    case 'eps': {
+      const { toEps } = await import('@/core/render/eps')
+      const eps = toEps(scene, await embeddedImages(scene), size.centimeters * 10)
+      return new Blob([eps], { type: 'application/postscript' })
     }
     case 'png':
       return canvasBlob(await drawSvg(svg), 'image/png')
@@ -76,8 +89,10 @@ export function download(blob: Blob, name: string) {
   link.href = url
   link.download = name
   link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export const copyImage = (scene: Scene) =>
-  navigator.clipboard.write([new ClipboardItem({ 'image/png': exportCode(scene, 'png', 1024) })])
+  navigator.clipboard.write([
+    new ClipboardItem({ 'image/png': exportCode(scene, 'png', { ...DEFAULT_SIZE, pixels: 1024 }) }),
+  ])

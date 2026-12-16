@@ -279,6 +279,11 @@ describe('nyers adat', () => {
 })
 
 const samples: [string, Values][] = [
+  ['social', { platform: 'tiktok', user: '@pelda.anna' }],
+  ['links', { title: 'Őry Cukrászda', links: 'Étlap; pelda.hu/etlap\nhttps://pelda.hu' }],
+  ['dynamic', { target: 'pelda.hu', slug: 'abc2345', key: 'k' }],
+  ['locked', { text: 'titok', password: 'jelszó1', sealed: 'A'.repeat(80) }],
+  ['product', { gtin: '5901234123457', domain: 'pelda.hu', lot: 'ABC/1', expiry: '2027-03-31' }],
   ['wifi', { ssid: 'Otthon; "fent"', password: 'árvíztűrő\\tükör' }],
   ['contact', { last: 'Őry', first: 'Üllő', phone: '+36301234567', note: 'a;b,c\nd 😎' }],
   [

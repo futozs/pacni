@@ -11,8 +11,6 @@ const escapeText = (text: string) =>
 export const contact: PayloadType = {
   id: 'contact',
   label: 'Névjegy',
-  title: 'Névjegy',
-  effect: 'Beolvasás után elmenthető a telefon névjegyei közé.',
   fields: [
     { name: 'last', label: 'Vezetéknév', placeholder: 'Kovács' },
     { name: 'first', label: 'Keresztnév', placeholder: 'Anna' },
@@ -67,18 +65,16 @@ function toUtcStamp(local: string): string {
 export const event: PayloadType = {
   id: 'event',
   label: 'Esemény',
-  title: 'Esemény',
-  effect: 'Beolvasás után bekerülhet a telefon naptárába.',
   fields: [
-    { name: 'title', label: 'Mi lesz?', placeholder: 'Nagyi szülinapja', required: true },
-    { name: 'start', label: 'Mikor kezdődik?', type: 'datetime-local', required: true },
-    { name: 'end', label: 'Mikor ér véget?', type: 'datetime-local', optional: true },
-    { name: 'place', label: 'Hol?', placeholder: 'Szeged, Tisza-part', optional: true },
+    { name: 'title', label: 'Esemény neve', placeholder: 'Nagyi szülinapja', required: true },
+    { name: 'start', label: 'Kezdete', type: 'datetime-local', required: true },
+    { name: 'end', label: 'Vége', type: 'datetime-local', optional: true },
+    { name: 'place', label: 'Helyszín', placeholder: 'Szeged, Tisza-part', optional: true },
     { name: 'note', label: 'Megjegyzés', type: 'textarea', optional: true },
   ],
   build(values) {
-    const title = required(values, 'title', 'Írd be, mi lesz az esemény.')
-    const start = required(values, 'start', 'Add meg, mikor kezdődik.')
+    const title = required(values, 'title', 'Írd be az esemény nevét.')
+    const start = required(values, 'start', 'Add meg a kezdetét.')
     const end = values.end?.trim()
     if (end && icsDate(end) <= icsDate(start)) {
       throw new FieldError('end', 'A vége későbbi legyen, mint a kezdete.')

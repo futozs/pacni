@@ -1,15 +1,16 @@
 'use client'
 
+import { Pin, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { fromFile, type HistoryEntry, merge, toFile } from '@/core/history'
 import { resolve } from '@/core/source'
 import { makeCode, svgUrl } from '@/lib/code'
 import { download, svgFor } from '@/lib/export'
-import { historyAvailable, updateHistory, useHistory } from '@/lib/useHistory'
+import { historyStore } from '@/lib/stores'
 import { FileButton } from './FileButton'
-import { Icon } from './Icon'
 
 const PAGE = 12
+const SEARCH_FROM = 6
 const dates = new Intl.DateTimeFormat('hu-HU', { dateStyle: 'medium', timeStyle: 'short' })
 
 function thumbnail(entry: HistoryEntry): string | null {
@@ -30,58 +31,64 @@ function Row({
 }) {
   const image = thumbnail(entry)
   return (
-    <li className="flex items-center gap-2 border-b-2 border-grid py-2">
+    <li className="flex items-center gap-1 border-b border-grid py-1.5 last:border-0">
       <button
         type="button"
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-xl p-1 text-left hover:bg-wash"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-1.5 text-left hover:bg-wash"
         onClick={onOpen}
       >
         {image && (
-          <img src={image} alt="" width={64} height={64} className="size-16 object-contain" />
+          <img src={image} alt="" width={56} height={56} className="size-14 object-contain" />
         )}
         <span className="grid min-w-0">
           <span className="truncate font-semibold">{entry.name}</span>
-          <span className="text-base text-ink-soft">{dates.format(entry.at)}</span>
+          <span className="text-sm text-ink-soft">{dates.format(entry.at)}</span>
         </span>
       </button>
       <button
         type="button"
-        className="button px-3"
+        className="icon-button"
         aria-pressed={entry.pinned}
-        aria-label={`${entry.name}: ${entry.pinned ? 'ne tartsa meg' : 'mindig tartsa meg'}`}
-        title={entry.pinned ? 'Ne tartsa meg' : 'Mindig tartsa meg'}
+        aria-label={`${entry.name}: rögzítés`}
+        title="Rögzítés"
         onClick={() =>
-          updateHistory((entries) =>
+          historyStore.update((entries) =>
             entries.map((other) =>
               other.id === entry.id ? { ...other, pinned: !other.pinned } : other,
             ),
           )
         }
       >
-        <Icon name="pin" />
+        <Pin aria-hidden="true" />
       </button>
       <button
         type="button"
-        className="button px-3"
+        className="icon-button"
         aria-label={`${entry.name}: törlés`}
         title="Törlés"
         onClick={onRemove}
       >
-        <Icon name="trash" />
+        <Trash2 aria-hidden="true" />
       </button>
     </li>
   )
 }
 
 export function HistoryPanel({ onOpen }: { onOpen(entry: HistoryEntry): void }) {
-  const entries = useHistory()
+  const entries = historyStore.useItems()
   const [shown, setShown] = useState(PAGE)
+  const [query, setQuery] = useState('')
   const [removed, setRemoved] = useState<HistoryEntry[]>([])
   const [message, setMessage] = useState('')
+  const wanted = query.trim().toLocaleLowerCase('hu')
+  const found = wanted
+    ? entries.filter((entry) => entry.name.toLocaleLowerCase('hu').includes(wanted))
+    : entries
+  const loose = entries.filter((entry) => !entry.pinned)
 
   const remove = (gone: HistoryEntry[]) => {
     const ids = new Set(gone.map((entry) => entry.id))
-    updateHistory((current) => current.filter((entry) => !ids.has(entry.id)))
+    historyStore.update((current) => current.filter((entry) => !ids.has(entry.id)))
     setRemoved(gone)
     setMessage('')
   }
@@ -89,24 +96,30 @@ export function HistoryPanel({ onOpen }: { onOpen(entry: HistoryEntry): void }) 
   const load = async (file: File) => {
     const incoming = fromFile(await file.text())
     if (!incoming) {
-      setMessage('Ez nem Pacni előzményfájl.')
+      setMessage('Ez nem Pacni-mentés.')
       return
     }
-    updateHistory((current) => merge(current, incoming))
+    historyStore.update((current) => merge(current, incoming))
     setRemoved([])
-    setMessage(`${incoming.length} kód visszatöltve.`)
+    setMessage(`${incoming.length} QR-kód visszatöltve.`)
   }
 
   return (
     <>
-      <p>
-        {historyAvailable()
-          ? 'Csak ezen a gépen látszanak, mi nem kapjuk meg őket. Amit letöltesz, kimásolsz vagy kinyomtatsz, ide kerül.'
-          : 'Ez a böngésző most nem enged menteni, például mert privát ablakban vagy. A kódkészítés így is működik.'}
-      </p>
-      {entries.length > 0 ? (
+      <h2 className="heading mb-0">Előzmények</h2>
+      {entries.length >= SEARCH_FROM && (
+        <input
+          type="search"
+          className="field"
+          aria-label="Keresés"
+          placeholder="Keresés"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
+      {found.length > 0 ? (
         <ul>
-          {entries.slice(0, shown).map((entry) => (
+          {found.slice(0, shown).map((entry) => (
             <Row
               key={entry.id}
               entry={entry}
@@ -116,54 +129,54 @@ export function HistoryPanel({ onOpen }: { onOpen(entry: HistoryEntry): void }) 
           ))}
         </ul>
       ) : (
-        <p className="font-semibold">Még nincs itt semmi.</p>
+        <p>{wanted ? 'Nincs találat.' : 'Még nincs letöltött QR-kódod.'}</p>
       )}
-      <div role="status">
+      <div role="status" className="empty:hidden">
         {removed.length > 0 && (
           <p className="flex flex-wrap items-center gap-3">
-            {removed.length === 1 ? 'Töröltük.' : `${removed.length} kódot töröltünk.`}
+            {removed.length === 1 ? 'Törölve.' : `${removed.length} QR-kód törölve.`}
             <button
               type="button"
               className="button"
               onClick={() => {
-                updateHistory((current) => merge(current, removed))
+                historyStore.update((current) => merge(current, removed))
                 setRemoved([])
               }}
             >
-              Mégse töröld
+              Visszavonás
             </button>
           </p>
         )}
         {message && <p>{message}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {entries.length > shown && (
+        {found.length > shown && (
           <button type="button" className="button" onClick={() => setShown(shown + PAGE)}>
-            Még {Math.min(PAGE, entries.length - shown)} mutatása
+            Több mutatása
           </button>
         )}
         {entries.length > 0 && (
-          <>
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                download(
-                  new Blob([toFile(entries)], { type: 'application/json' }),
-                  'pacni-elozmenyek.json',
-                )
-              }
-            >
-              Mentés fájlba
-            </button>
-            <button type="button" className="button" onClick={() => remove(entries)}>
-              Mindent törlök
-            </button>
-          </>
+          <button
+            type="button"
+            className="button"
+            onClick={() =>
+              download(
+                new Blob([toFile(entries)], { type: 'application/json' }),
+                'pacni-elozmenyek.json',
+              )
+            }
+          >
+            Mentés fájlba
+          </button>
         )}
         <FileButton accept=".json,application/json" onFile={load}>
-          Visszatöltés fájlból
+          Visszatöltés
         </FileButton>
+        {loose.length > 0 && (
+          <button type="button" className="button" onClick={() => remove(loose)}>
+            Összes törlése
+          </button>
+        )}
       </div>
     </>
   )

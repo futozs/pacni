@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { OfflineWorker } from '@/components/OfflineWorker'
+import { SITE } from '@/core/site'
 import './globals.css'
 
-const title = 'Pacni: ingyenes QR-kód-készítő, követés nélkül'
+const title = 'Ingyenes QR-kód-készítő, követés nélkül | Pacni'
 const description =
-  'Írj be egy linket, Wi-Fi jelszót, névjegyet vagy bármit, és töltsd le QR-kódként. Ingyen van, nem jár le, és az adataid nem hagyják el a gépedet.'
+  'Készíts ingyen QR-kódot linkből, Wi-Fiből, névjegyből vagy bármiből. Logó, színek, SVG, PDF és tömeggyártás, regisztráció és követés nélkül.'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title,
   description,
   applicationName: 'Pacni',

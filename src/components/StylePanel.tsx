@@ -1,5 +1,6 @@
 'use client'
 
+import { Shuffle, X } from 'lucide-react'
 import { useState } from 'react'
 import {
   DOTS,
@@ -11,39 +12,48 @@ import {
   LIMITS,
   presets,
   type QrStyle,
+  randomLook,
 } from '@/core/style'
 import { sampleUrl } from '@/lib/code'
 import { LogoError, logoFromFile, logoFromText } from '@/lib/logo'
+import { templateStore } from '@/lib/stores'
 import { FileButton } from './FileButton'
-import { Icon } from './Icon'
+import { Fold } from './Fold'
 
 const DOT_LABELS: Record<DotShape, string> = {
   square: 'Kocka',
-  rounded: 'Puha',
+  rounded: 'Kerekített',
   dot: 'Pötty',
   ink: 'Tinta',
   vertical: 'Eső',
   horizontal: 'Szél',
   diamond: 'Gyémánt',
+  leaf: 'Levél',
+  star: 'Csillag',
+  heart: 'Szív',
 }
 
 const EYE_LABELS: Record<EyeShape, string> = {
   square: 'Szögletes',
-  rounded: 'Puha',
-  circle: 'Kerek',
+  rounded: 'Kerekített',
+  circle: 'Kör',
   leaf: 'Levél',
+  drop: 'Csepp',
 }
 
 const FRAME_LABELS: Record<FrameShape, string> = {
   none: 'Nincs',
-  text: 'Felirat alatta',
-  box: 'Keret felirattal',
+  text: 'Felirat alul',
+  top: 'Felirat felül',
+  box: 'Doboz',
+  bubble: 'Buborék',
+  corners: 'Sarkok',
 }
 
 const GRADIENT_LABELS: Record<Gradient, string> = {
   none: 'Egyszínű',
-  linear: 'Átmenet sarokból',
-  radial: 'Átmenet középről',
+  linear: 'Átlós átmenet',
+  radial: 'Körkörös átmenet',
 }
 
 const LOGO_SIZES = [
@@ -65,35 +75,6 @@ const eyeImages = EYES.map((id) => ({
   id,
   image: sampleUrl({ eyeFrame: id, eyeBall: id, ink: SAMPLE_INK }, EYE_CROP),
 }))
-
-const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)] as T
-
-function hslToHex(hue: number, saturation: number, lightness: number): string {
-  const channel = (n: number) => {
-    const k = (n + hue / 30) % 12
-    const a = saturation * Math.min(lightness, 1 - lightness)
-    const value = lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
-    return Math.round(value * 255)
-      .toString(16)
-      .padStart(2, '0')
-  }
-  return `#${channel(0)}${channel(8)}${channel(4)}`
-}
-
-function surprise(): Partial<QrStyle> {
-  const hue = Math.random() * 360
-  const eye = pick(EYES)
-  return {
-    dots: pick(DOTS),
-    eyeFrame: eye,
-    eyeBall: pick([eye, 'circle', 'square'] as const),
-    ink: hslToHex(hue, 0.75, 0.24),
-    ink2: hslToHex((hue + 50) % 360, 0.75, 0.26),
-    gradient: pick(['none', 'linear', 'radial'] as const),
-    eyeColor: null,
-    paper: Math.random() < 0.4 ? hslToHex((hue + 180) % 360, 0.8, 0.9) : '#ffffff',
-  }
-}
 
 function Tiles<T extends string>({
   legend,
@@ -136,10 +117,10 @@ function ColorField({
   onChange(value: string): void
 }) {
   return (
-    <label className="flex min-h-12 items-center gap-3">
+    <label className="flex min-h-11 items-center gap-3">
       <input
         type="color"
-        className="h-12 w-16 cursor-pointer rounded-xl border-2 border-line bg-paper p-1"
+        className="h-10 w-14 cursor-pointer rounded-lg border border-line bg-paper p-1"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -158,10 +139,9 @@ function Check({
   onChange(checked: boolean): void
 }) {
   return (
-    <label className="flex min-h-12 items-center gap-3">
+    <label className="check">
       <input
         type="checkbox"
-        className="size-6"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
@@ -181,6 +161,7 @@ export function StylePanel({
 }) {
   const [logoError, setLogoError] = useState<string | null>(null)
   const [logoText, setLogoText] = useState('')
+  const templates = templateStore.useItems()
 
   const pickLogo = async (file: File) => {
     try {
@@ -193,185 +174,246 @@ export function StylePanel({
     }
   }
 
+  const matches = (look: Partial<QrStyle>) =>
+    Object.entries(look).every(([key, value]) => style[key as keyof QrStyle] === value)
+
+  const saveTemplate = () =>
+    templateStore.update((current) => {
+      const used = new Set(current.map(({ name }) => name))
+      let number = 1
+      while (used.has(`Saját ${number}`)) number++
+      return [...current, { id: crypto.randomUUID(), name: `Saját ${number}`, style }]
+    })
+
   return (
     <>
-      {preview && (
-        <div className="pointer-events-none sticky top-3 z-20 -mb-32 size-26 justify-self-end rounded-xl border-2 border-ink bg-paper p-1 lg:hidden">
-          <img src={preview} alt="" width={96} height={96} className="size-full object-contain" />
-        </div>
-      )}
+      <div className="sticky top-0 z-20 -mx-4 flex min-h-20 items-center justify-between bg-paper px-4 lg:static lg:mx-0 lg:min-h-0 lg:px-0">
+        <h2 className="heading mb-0">Stílus</h2>
+        {preview && (
+          <img
+            src={preview}
+            alt=""
+            width={72}
+            height={72}
+            className="size-18 object-contain lg:hidden"
+          />
+        )}
+      </div>
       <fieldset>
-        <legend className="pb-2 font-semibold">Kész minták</legend>
+        <legend className="sr-only">Kész stílusok</legend>
         <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
           {presetImages.map(({ id, label, look, image }) => (
             <button
               key={id}
               type="button"
               className="tile"
-              aria-pressed={Object.entries(look).every(
-                ([key, value]) => style[key as keyof QrStyle] === value,
-              )}
+              aria-pressed={matches(look)}
               onClick={() => onChange(look)}
             >
-              <img src={image} alt="" width={96} height={96} />
+              <img src={image} alt="" width={80} height={80} />
               {label}
             </button>
           ))}
-        </div>
-        <button type="button" className="button mt-3" onClick={() => onChange(surprise())}>
-          <Icon name="shuffle" />
-          Lepj meg
-        </button>
-      </fieldset>
-
-      <fieldset className="grid gap-2">
-        <legend className="pb-2 font-semibold">Színek</legend>
-        <ColorField label="A kód színe" value={style.ink} onChange={(ink) => onChange({ ink })} />
-        <select
-          className="field"
-          aria-label="Színátmenet"
-          value={style.gradient}
-          onChange={(event) => onChange({ gradient: event.target.value as Gradient })}
-        >
-          {Object.entries(GRADIENT_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+          {templates.map((template) => (
+            <div key={template.id} className="relative grid">
+              <button
+                type="button"
+                className="tile"
+                aria-pressed={matches(template.style)}
+                onClick={() => onChange(template.style)}
+              >
+                <img src={sampleUrl(template.style)} alt="" width={80} height={80} />
+                {template.name}
+              </button>
+              <button
+                type="button"
+                className="icon-button absolute top-0 right-0"
+                aria-label={`${template.name}: törlés`}
+                onClick={() =>
+                  templateStore.update((current) => current.filter(({ id }) => id !== template.id))
+                }
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
           ))}
-        </select>
-        {style.gradient !== 'none' && (
-          <ColorField
-            label="Az átmenet másik színe"
-            value={style.ink2}
-            onChange={(ink2) => onChange({ ink2 })}
-          />
-        )}
-        <Check
-          label="A sarkok más színűek"
-          checked={style.eyeColor !== null}
-          onChange={(checked) => onChange({ eyeColor: checked ? style.ink : null })}
-        />
-        {style.eyeColor !== null && (
-          <ColorField
-            label="A sarkok színe"
-            value={style.eyeColor}
-            onChange={(eyeColor) => onChange({ eyeColor })}
-          />
-        )}
-        <Check
-          label="Átlátszó háttér (csak világos alapra tedd)"
-          checked={style.transparent}
-          onChange={(transparent) => onChange({ transparent })}
-        />
-        {!style.transparent && (
-          <ColorField
-            label="Háttér"
-            value={style.paper}
-            onChange={(paper) => onChange({ paper })}
-          />
-        )}
-      </fieldset>
-
-      <Tiles
-        legend="Pontok"
-        name="pontok"
-        items={dotImages}
-        labels={DOT_LABELS}
-        value={style.dots}
-        onPick={(dots) => onChange({ dots })}
-      />
-      <Tiles
-        legend="Sarkok kerete"
-        name="sarokkeret"
-        items={eyeImages}
-        labels={EYE_LABELS}
-        value={style.eyeFrame}
-        onPick={(eyeFrame) => onChange({ eyeFrame })}
-      />
-      <Tiles
-        legend="Sarkok közepe"
-        name="sarokkozep"
-        items={eyeImages}
-        labels={EYE_LABELS}
-        value={style.eyeBall}
-        onPick={(eyeBall) => onChange({ eyeBall })}
-      />
-
-      <fieldset className="grid justify-items-start gap-3">
-        <legend className="pb-2 font-semibold">Kép a közepén</legend>
-        <div className="flex flex-wrap gap-2">
-          <FileButton accept="image/*" onFile={pickLogo}>
-            Kép kiválasztása
-          </FileButton>
-          {style.logo && (
-            <button type="button" className="button" onClick={() => onChange({ logo: null })}>
-              Levétel
-            </button>
-          )}
         </div>
-        {logoError && <p className="font-semibold text-pen">{logoError}</p>}
-        <div className="flex w-full flex-wrap items-end gap-2">
-          <div className="grid gap-1.5">
-            <label htmlFor="logo-szoveg">vagy pár betű, emoji</label>
-            <input
-              id="logo-szoveg"
-              className="field max-w-40"
-              value={logoText}
-              maxLength={12}
-              onChange={(event) => setLogoText(event.target.value)}
-            />
-          </div>
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             className="button"
-            disabled={!logoText.trim()}
-            onClick={() => onChange({ logo: logoFromText(logoText.trim(), style.ink) })}
+            onClick={() => onChange(randomLook(Math.random))}
           >
-            Ez legyen középen
+            <Shuffle aria-hidden="true" />
+            Véletlen
+          </button>
+          <button type="button" className="button" onClick={saveTemplate}>
+            Stílus mentése
           </button>
         </div>
-        {style.logo && (
+      </fieldset>
+
+      <div>
+        <Fold title="Színek" group="stilus">
+          <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+            <ColorField label="QR-kód" value={style.ink} onChange={(ink) => onChange({ ink })} />
+            {!style.transparent && (
+              <ColorField
+                label="Háttér"
+                value={style.paper}
+                onChange={(paper) => onChange({ paper })}
+              />
+            )}
+            {style.gradient !== 'none' && (
+              <ColorField
+                label="Átmenet"
+                value={style.ink2}
+                onChange={(ink2) => onChange({ ink2 })}
+              />
+            )}
+            {style.eyeColor !== null && (
+              <ColorField
+                label="Sarkok"
+                value={style.eyeColor}
+                onChange={(eyeColor) => onChange({ eyeColor })}
+              />
+            )}
+          </div>
+          <select
+            className="field"
+            aria-label="Színátmenet"
+            value={style.gradient}
+            onChange={(event) => onChange({ gradient: event.target.value as Gradient })}
+          >
+            {Object.entries(GRADIENT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <div>
+            <Check
+              label="Külön szín a sarkoknak"
+              checked={style.eyeColor !== null}
+              onChange={(checked) => onChange({ eyeColor: checked ? style.ink : null })}
+            />
+            <Check
+              label="Átlátszó háttér"
+              checked={style.transparent}
+              onChange={(transparent) => onChange({ transparent })}
+            />
+          </div>
+        </Fold>
+
+        <Fold title="Forma" group="stilus">
+          <Tiles
+            legend="Pontok"
+            name="pontok"
+            items={dotImages}
+            labels={DOT_LABELS}
+            value={style.dots}
+            onPick={(dots) => onChange({ dots })}
+          />
+          <Tiles
+            legend="Sarkok kerete"
+            name="sarokkeret"
+            items={eyeImages}
+            labels={EYE_LABELS}
+            value={style.eyeFrame}
+            onPick={(eyeFrame) => onChange({ eyeFrame })}
+          />
+          <Tiles
+            legend="Sarkok közepe"
+            name="sarokkozep"
+            items={eyeImages}
+            labels={EYE_LABELS}
+            value={style.eyeBall}
+            onPick={(eyeBall) => onChange({ eyeBall })}
+          />
+        </Fold>
+
+        <Fold title="Logó" group="stilus">
           <div className="flex flex-wrap gap-2">
-            {LOGO_SIZES.map(({ value, label }) => (
-              <label key={value} className="chip">
+            <FileButton accept="image/*" onFile={pickLogo}>
+              Kép feltöltése
+            </FileButton>
+            {style.logo && (
+              <button type="button" className="button" onClick={() => onChange({ logo: null })}>
+                Logó törlése
+              </button>
+            )}
+          </div>
+          {logoError && <p className="font-semibold text-pen">{logoError}</p>}
+          <div className="grid gap-1.5">
+            <label htmlFor="logo-szoveg" className="font-semibold">
+              Betű vagy emoji
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="logo-szoveg"
+                className="field max-w-40"
+                value={logoText}
+                maxLength={12}
+                onChange={(event) => setLogoText(event.target.value)}
+              />
+              <button
+                type="button"
+                className="button"
+                disabled={!logoText.trim()}
+                onClick={() => onChange({ logo: logoFromText(logoText.trim(), style.ink) })}
+              >
+                Beillesztés
+              </button>
+            </div>
+          </div>
+          {style.logo && (
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="pb-1.5 font-semibold">Logó mérete</legend>
+              {LOGO_SIZES.map(({ value, label }) => (
+                <label key={value} className="chip">
+                  <input
+                    type="radio"
+                    name="logomeret"
+                    checked={style.logoSize === value}
+                    onChange={() => onChange({ logoSize: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </Fold>
+
+        <Fold title="Keret és felirat" group="stilus">
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(FRAME_LABELS).map(([id, label]) => (
+              <label key={id} className="chip">
                 <input
                   type="radio"
-                  name="logomeret"
-                  checked={style.logoSize === value}
-                  onChange={() => onChange({ logoSize: value })}
+                  name="keret"
+                  checked={style.frame === id}
+                  onChange={() => onChange({ frame: id as FrameShape })}
                 />
                 {label}
               </label>
             ))}
           </div>
-        )}
-      </fieldset>
-
-      <fieldset className="grid gap-3">
-        <legend className="pb-2 font-semibold">Keret és felirat</legend>
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(FRAME_LABELS).map(([id, label]) => (
-            <label key={id} className="chip">
+          {style.frame !== 'none' && (
+            <div className="grid gap-1.5">
+              <label htmlFor="felirat" className="font-semibold">
+                Felirat
+              </label>
               <input
-                type="radio"
-                name="keret"
-                checked={style.frame === id}
-                onChange={() => onChange({ frame: id as FrameShape })}
+                id="felirat"
+                className="field"
+                value={style.label}
+                maxLength={LIMITS.labelLength}
+                onChange={(event) => onChange({ label: event.target.value })}
               />
-              {label}
-            </label>
-          ))}
-        </div>
-        {style.frame !== 'none' && (
-          <input
-            className="field"
-            aria-label="Felirat"
-            value={style.label}
-            maxLength={LIMITS.labelLength}
-            onChange={(event) => onChange({ label: event.target.value })}
-          />
-        )}
-      </fieldset>
+            </div>
+          )}
+        </Fold>
+      </div>
     </>
   )
 }

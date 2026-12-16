@@ -1,125 +1,106 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { MAX_BATCH, parseBatch, uniqueNames } from '@/core/batch'
-import { fileName, resolve } from '@/core/source'
-import type { QrStyle } from '@/core/style'
-import { makeCode } from '@/lib/code'
-import { download, exportCode } from '@/lib/export'
-import { checkCode } from '@/lib/reader'
+import { PLACEHOLDER } from '@/core/batch'
 import { FileButton } from './FileButton'
 
-export function BatchPanel({ style }: { style: QrStyle }) {
-  const [text, setText] = useState('')
-  const [format, setFormat] = useState<'png' | 'svg'>('png')
-  const [progress, setProgress] = useState<string | null>(null)
-  const [failed, setFailed] = useState<string[]>([])
-  const cancelled = useRef(false)
-  const rows = parseBatch(text)
-  const tooMany = rows.length > MAX_BATCH
+export interface BatchInput {
+  mode: 'list' | 'numbers'
+  text: string
+  pattern: string
+  from: number
+  to: number
+}
 
-  const run = async () => {
-    cancelled.current = false
-    setFailed([])
-    const problems: string[] = []
-    const names = uniqueNames(rows.map((row) => fileName(row.name, format)))
-    const files: Record<string, Uint8Array> = {}
-    for (const [index, row] of rows.entries()) {
-      if (cancelled.current) {
-        setProgress(null)
-        return
-      }
-      setProgress(`${index + 1} / ${rows.length}`)
-      const source = resolve({ mode: 'auto', text: row.data, asText: false })
-      const made = source.status === 'ready' ? makeCode(source, style) : null
-      if (source.status !== 'ready' || !made || !('code' in made)) {
-        problems.push(row.name)
-        continue
-      }
-      const reading = await checkCode(made.code, source.payload)
-      if (!reading.clean) {
-        problems.push(row.name)
-        continue
-      }
-      const blob = await exportCode(made.code.scene, format, 1024)
-      files[names[index] ?? `${index}.${format}`] = new Uint8Array(await blob.arrayBuffer())
-    }
-    if (Object.keys(files).length) {
-      const { zipSync } = await import('fflate')
-      const zip = zipSync(files, { level: format === 'svg' ? 6 : 0 })
-      download(new Blob([zip.slice().buffer], { type: 'application/zip' }), 'pacni-kodok.zip')
-    }
-    setFailed(problems)
-    setProgress(null)
-  }
+export const emptyBatch: BatchInput = { mode: 'list', text: '', pattern: '', from: 1, to: 100 }
 
+const MODES = [
+  { id: 'list', label: 'Lista' },
+  { id: 'numbers', label: 'Sorszámozás' },
+] as const
+
+export function BatchPanel({
+  input,
+  onChange,
+}: {
+  input: BatchInput
+  onChange(input: BatchInput): void
+}) {
+  const number = (key: 'from' | 'to', label: string) => (
+    <label className="grid flex-1 gap-1.5 font-semibold">
+      {label}
+      <input
+        type="number"
+        className="field"
+        min={0}
+        value={input[key]}
+        onChange={(event) =>
+          onChange({ ...input, [key]: Math.max(0, event.target.valueAsNumber || 0) })
+        }
+      />
+    </label>
+  )
   return (
     <>
-      <p>
-        Egy sor, egy kód. Ha nevet is adsz, pontosvesszővel válaszd el, vagy másold be két oszlopban
-        az Excelből. A fenti stílus lesz mindegyiken.
-      </p>
-      <textarea
-        className="field"
-        rows={5}
-        aria-label="Adatok soronként"
-        placeholder={'1. asztal;pelda.hu/asztal/1\n2. asztal;pelda.hu/asztal/2'}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <div className="flex flex-wrap gap-2">
-        <FileButton
-          accept=".csv,.txt,text/plain,text/csv"
-          onFile={async (file) => setText(await file.text())}
-        >
-          CSV kiválasztása
-        </FileButton>
-        {(['png', 'svg'] as const).map((id) => (
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="heading">Több QR-kód egyszerre</legend>
+        {MODES.map(({ id, label }) => (
           <label key={id} className="chip">
             <input
               type="radio"
-              name="tomeges-formatum"
-              checked={format === id}
-              onChange={() => setFormat(id)}
+              name="tomeges"
+              checked={input.mode === id}
+              onChange={() => onChange({ ...input, mode: id })}
             />
-            {id.toUpperCase()}
+            {label}
           </label>
         ))}
-      </div>
-      {tooMany && (
-        <p className="font-semibold text-pen">
-          Egyszerre legfeljebb {MAX_BATCH} kód készülhet, ez most {rows.length}.
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        {progress ? (
-          <>
-            <p role="status">Készül: {progress}</p>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                cancelled.current = true
-              }}
+      </fieldset>
+      {input.mode === 'list' ? (
+        <>
+          <div className="grid gap-1.5">
+            <label htmlFor="lista" className="font-semibold">
+              Soronként egy QR-kód
+            </label>
+            <textarea
+              id="lista"
+              className="field"
+              rows={7}
+              placeholder={'1. asztal; pelda.hu/asztal/1\n2. asztal; pelda.hu/asztal/2'}
+              spellCheck={false}
+              value={input.text}
+              onChange={(event) => onChange({ ...input, text: event.target.value })}
+            />
+          </div>
+          <div>
+            <FileButton
+              accept=".csv,.txt,text/plain,text/csv"
+              onFile={async (file) => onChange({ ...input, text: await file.text() })}
             >
-              Megállítom
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="button"
-            disabled={!rows.length || tooMany}
-            onClick={() => void run()}
-          >
-            {rows.length ? `${rows.length} kód letöltése` : 'Kódok letöltése'}
-          </button>
-        )}
-      </div>
-      {failed.length > 0 && (
-        <p className="text-pen">
-          Ezek kimaradtak, mert nem lennének olvashatók: {failed.join(', ')}
-        </p>
+              CSV feltöltése
+            </FileButton>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="grid gap-1.5">
+            <label htmlFor="sorminta" className="font-semibold">
+              Tartalom, a szám helyén {PLACEHOLDER}
+            </label>
+            <input
+              id="sorminta"
+              className="field"
+              placeholder={`pelda.hu/asztal/${PLACEHOLDER}`}
+              autoCapitalize="none"
+              spellCheck={false}
+              value={input.pattern}
+              onChange={(event) => onChange({ ...input, pattern: event.target.value })}
+            />
+          </div>
+          <div className="flex gap-3">
+            {number('from', 'Ettől')}
+            {number('to', 'Eddig')}
+          </div>
+        </>
       )}
     </>
   )

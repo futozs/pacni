@@ -12,15 +12,12 @@ export function parseCoordinates(text: string): [string, string] | null {
 export const place: PayloadType = {
   id: 'place',
   label: 'Hely',
-  title: 'Hely a térképen',
-  effect: 'Beolvasás után megnyílik a hely a térképen.',
   fields: [
     {
       name: 'where',
       label: 'Cím vagy koordináta',
       placeholder: 'Budapest, Hősök tere',
       required: true,
-      help: 'Koordináta is jó, például 47.5149, 19.0779.',
     },
   ],
   build(values) {

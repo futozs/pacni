@@ -3,8 +3,6 @@ export interface BatchRow {
   data: string
 }
 
-export const MAX_BATCH = 500
-
 function splitRow(line: string, separator: string): string[] {
   const cells: string[] = []
   let cell = ''
@@ -50,5 +48,15 @@ export function uniqueNames(names: string[]): string[] {
     for (let i = 2; used.has(candidate); i++) candidate = name.replace(/(\.[a-z]+)$/, `-${i}$1`)
     used.add(candidate)
     return candidate
+  })
+}
+
+export const PLACEHOLDER = '{n}'
+
+export function numberedRows(pattern: string, from: number, to: number, digits = 0): BatchRow[] {
+  if (!pattern.includes(PLACEHOLDER) || !(to >= from)) return []
+  return Array.from({ length: to - from + 1 }, (_, index) => {
+    const number = String(from + index).padStart(digits, '0')
+    return { name: number, data: pattern.replaceAll(PLACEHOLDER, number) }
   })
 }

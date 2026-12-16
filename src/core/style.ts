@@ -6,10 +6,13 @@ export const DOTS = [
   'vertical',
   'horizontal',
   'diamond',
+  'leaf',
+  'star',
+  'heart',
 ] as const
-export const EYES = ['square', 'rounded', 'circle', 'leaf'] as const
+export const EYES = ['square', 'rounded', 'circle', 'leaf', 'drop'] as const
 export const GRADIENTS = ['none', 'linear', 'radial'] as const
-export const FRAMES = ['none', 'text', 'box'] as const
+export const FRAMES = ['none', 'text', 'top', 'box', 'bubble', 'corners'] as const
 
 export type DotShape = (typeof DOTS)[number]
 export type EyeShape = (typeof EYES)[number]
@@ -52,10 +55,10 @@ export const defaultStyle: QrStyle = {
   logo: null,
   logoSize: 0.2,
   frame: 'none',
-  label: 'Olvass be',
+  label: 'Olvasd be!',
 }
 
-type Look = Pick<
+export type Look = Pick<
   QrStyle,
   'dots' | 'eyeFrame' | 'eyeBall' | 'ink' | 'ink2' | 'gradient' | 'eyeColor' | 'paper'
 >
@@ -122,15 +125,15 @@ export const presets: { id: string; label: string; look: Look }[] = [
     look: look({ dots: 'diamond', eyeFrame: 'square', eyeBall: 'square', ink: '#3b0764' }),
   },
   {
-    id: 'lemon',
-    label: 'Citrom',
+    id: 'heart',
+    label: 'Szívecske',
     look: look({
-      dots: 'ink',
-      eyeFrame: 'leaf',
+      dots: 'heart',
+      eyeFrame: 'rounded',
       eyeBall: 'circle',
-      ink: '#1c1917',
-      eyeColor: '#7c2d12',
-      paper: '#fde047',
+      ink: '#9d174d',
+      ink2: '#6b21a8',
+      gradient: 'linear',
     }),
   },
 ]
@@ -182,6 +185,34 @@ export function withReadableColors(style: QrStyle): QrStyle {
     ink: fix(style.ink),
     ink2: fix(style.ink2),
     eyeColor: style.eyeColor && fix(style.eyeColor),
+  }
+}
+
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12
+    const a = saturation * Math.min(lightness, 1 - lightness)
+    const value = lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(value * 255)
+      .toString(16)
+      .padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(8)}${channel(4)}`
+}
+
+export function randomLook(random: () => number): Look {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T
+  const hue = random() * 360
+  const eye = pick(EYES)
+  return {
+    dots: pick(DOTS),
+    eyeFrame: eye,
+    eyeBall: pick([eye, 'circle', 'square'] as const),
+    ink: hslToHex(hue, 0.75, 0.24),
+    ink2: hslToHex((hue + 50) % 360, 0.75, 0.24),
+    gradient: pick(GRADIENTS),
+    eyeColor: null,
+    paper: random() < 0.4 ? hslToHex((hue + 180) % 360, 0.8, 0.93) : '#ffffff',
   }
 }
 

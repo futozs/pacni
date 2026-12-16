@@ -1,13 +1,27 @@
 import type { Matrix } from '../encode'
 import type { EyeShape, QrStyle } from '../style'
 
-import { type Corners, circle, diamond, innerCorner, rect, roundRect, type Sink } from './path'
+import {
+  type Corners,
+  circle,
+  diamond,
+  heart,
+  innerCorner,
+  rect,
+  roundRect,
+  type Sink,
+  star,
+  triangle,
+} from './path'
 
 export const QUIET = 4
 const DOT_RADIUS = 0.45
 const ROUNDED_CORNER = 0.32
 const STRIPE_WIDTH = 0.84
 const DIAMOND_RADIUS = 0.62
+const STAR_RADIUS = 0.62
+const HEART_RADIUS = 0.5
+const LEAF_CORNER = 0.5
 
 export type Paint =
   | { kind: 'solid'; color: string }
@@ -32,6 +46,7 @@ export interface Scene {
   height: number
   background: string | null
   radius: number
+  frameShapes: number
   shapes: Shape[]
   logo: { href: string; x: number; y: number; size: number } | null
   label: Label | null
@@ -96,6 +111,7 @@ function drawInk(s: Sink, size: number, on: Cell) {
 
 function drawDots(s: Sink, style: QrStyle, size: number, on: Cell) {
   const inset = (1 - STRIPE_WIDTH) / 2
+  const leaf: Corners = [LEAF_CORNER, 0, LEAF_CORNER, 0]
   switch (style.dots) {
     case 'square':
       return drawRuns(s, size, on, false, (sink, y, x, length) => rect(sink, x, y, length, 1))
@@ -129,6 +145,9 @@ function drawDots(s: Sink, style: QrStyle, size: number, on: Cell) {
       if (!on(x, y)) continue
       if (style.dots === 'dot') circle(s, x + 0.5, y + 0.5, DOT_RADIUS)
       else if (style.dots === 'diamond') diamond(s, x + 0.5, y + 0.5, DIAMOND_RADIUS)
+      else if (style.dots === 'star') star(s, x + 0.5, y + 0.52, STAR_RADIUS)
+      else if (style.dots === 'heart') heart(s, x + 0.5, y + 0.5, HEART_RADIUS)
+      else if (style.dots === 'leaf') roundRect(s, x, y, 1, 1, leaf)
       else roundRect(s, x + 0.02, y + 0.02, 0.96, 0.96, all(ROUNDED_CORNER))
     }
   }
@@ -140,13 +159,18 @@ const FRAME_ROUNDNESS: Record<EyeShape, number> = {
   rounded: 0.28,
   circle: 0.45,
   leaf: 0.33,
+  drop: 0.33,
 }
 const BALL_ROUNDNESS: Record<EyeShape, number> = {
   square: 0,
   rounded: 0.28,
   circle: 0.5,
   leaf: 0.42,
+  drop: 0.5,
 }
+
+const OUTWARD = 1
+const INWARD = 2
 
 function eyeCorners(
   shape: EyeShape,
@@ -155,7 +179,9 @@ function eyeCorners(
   outward: Corners,
 ): Corners {
   const r = roundness[shape] * size
-  return shape === 'leaf' ? (outward.map((flag) => flag * r) as Corners) : all(r)
+  if (shape === 'leaf') return outward.map((flag) => (flag ? r : 0)) as Corners
+  if (shape === 'drop') return outward.map((flag) => (flag === INWARD ? 0 : r)) as Corners
+  return all(r)
 }
 
 function reversed(sink: Sink, x: number, y: number, size: number, corners: Corners) {
@@ -186,9 +212,9 @@ function reversed(sink: Sink, x: number, y: number, size: number, corners: Corne
 
 function drawEyes(s: Sink, style: QrStyle, size: number) {
   const eyes: [number, number, Corners][] = [
-    [0, 0, [1, 0, 1, 0]],
-    [size - 7, 0, [0, 1, 0, 1]],
-    [0, size - 7, [0, 1, 0, 1]],
+    [0, 0, [OUTWARD, 0, INWARD, 0]],
+    [size - 7, 0, [0, OUTWARD, 0, INWARD]],
+    [0, size - 7, [0, INWARD, 0, OUTWARD]],
   ]
   for (const [x, y, outward] of eyes) {
     roundRect(s, x, y, 7, 7, eyeCorners(style.eyeFrame, FRAME_ROUNDNESS, 7, outward))
@@ -197,38 +223,110 @@ function drawEyes(s: Sink, style: QrStyle, size: number) {
   }
 }
 
-const shifted = (sink: Sink, by: number): Sink => ({
-  move: (x, y) => sink.move(x + by, y + by),
-  line: (x, y) => sink.line(x + by, y + by),
-  curve: (a, b, c, d, x, y) => sink.curve(a + by, b + by, c + by, d + by, x + by, y + by),
+const shifted = (sink: Sink, dx: number, dy: number): Sink => ({
+  move: (x, y) => sink.move(x + dx, y + dy),
+  line: (x, y) => sink.line(x + dx, y + dy),
+  curve: (a, b, c, d, x, y) => sink.curve(a + dx, b + dy, c + dx, d + dy, x + dx, y + dy),
   close: () => sink.close(),
 })
 
-function inkPaint(style: QrStyle, size: number, offset: number): Paint {
+function inkPaint(style: QrStyle, size: number, left: number, top: number): Paint {
+  const colors = { from: style.ink, to: style.ink2 }
   if (style.gradient === 'linear') {
-    const end = offset + size
-    return {
-      kind: 'linear',
-      from: style.ink,
-      to: style.ink2,
-      x1: offset,
-      y1: offset,
-      x2: end,
-      y2: end,
-    }
+    return { kind: 'linear', ...colors, x1: left, y1: top, x2: left + size, y2: top + size }
   }
   if (style.gradient === 'radial') {
-    const center = offset + size / 2
-    return {
-      kind: 'radial',
-      from: style.ink,
-      to: style.ink2,
-      cx: center,
-      cy: center,
-      r: size * 0.7,
-    }
+    const half = size / 2
+    return { kind: 'radial', ...colors, cx: left + half, cy: top + half, r: size * 0.7 }
   }
   return { kind: 'solid', color: style.ink }
+}
+
+interface Frame {
+  left: number
+  top: number
+  width: number
+  height: number
+  radius: number
+  label: Omit<Label, 'text'> | null
+  draw: ((sink: Sink) => void) | null
+}
+
+const BUBBLE_TIP = 1
+const CORNER_GAP = 1.5
+
+function layoutFrame(style: QrStyle, size: number, text: string): Frame {
+  const shape = style.frame === 'corners' || text ? style.frame : 'none'
+  const line = Math.max(1, Math.round(size * 0.03))
+  const border = shape === 'box' ? line : shape === 'corners' ? CORNER_GAP + line : 0
+  const left = QUIET + border
+  const square = size + left * 2
+  const band = text ? Math.round(size * 0.2) + 2 : 0
+  const top = shape === 'top' ? left + band - QUIET / 2 : left
+  const height = shape === 'top' ? square + band - QUIET / 2 : square + band
+  const light = style.transparent ? '#ffffff' : style.paper
+  const radius = shape === 'box' ? square * 0.06 : 0
+  const fontSize = Math.min(band * 0.62, (square * 0.84) / (text.length * 0.6))
+
+  const middle = () => {
+    if (shape === 'top') return band / 2 + QUIET / 4
+    if (shape === 'box') return square + band / 2 - border / 2
+    if (shape === 'bubble') return square + (band - CORNER_GAP) / 2
+    return square + band / 2 - QUIET / 2
+  }
+
+  const frames: Partial<Record<typeof shape, (sink: Sink) => void>> = {
+    box(sink) {
+      roundRect(sink, 0, 0, square, height, all(radius))
+      reversed(sink, border, border, square - border * 2, all(Math.max(0, radius - border)))
+    },
+    bubble(sink) {
+      const body = band - CORNER_GAP
+      const half = square / 2
+      const inset = QUIET / 2
+      triangle(
+        sink,
+        [half, square - BUBBLE_TIP],
+        [half + 2, square + 0.5],
+        [half - 2, square + 0.5],
+      )
+      roundRect(sink, inset, square, square - inset * 2, body, all(body * 0.28))
+    },
+    corners(sink) {
+      const arm = size * 0.22
+      const near = CORNER_GAP
+      const far = square - CORNER_GAP
+      for (const [x, dx] of [
+        [near, 1],
+        [far, -1],
+      ] as const) {
+        for (const [y, dy] of [
+          [near, 1],
+          [far, -1],
+        ] as const) {
+          rect(sink, Math.min(x, x + dx * arm), Math.min(y, y + dy * line), arm, line)
+          rect(sink, Math.min(x, x + dx * line), Math.min(y, y + dy * arm), line, arm)
+        }
+      }
+    },
+  }
+
+  return {
+    left,
+    top,
+    width: square,
+    height,
+    radius,
+    label: text
+      ? {
+          color: shape === 'box' || shape === 'bubble' ? light : style.ink,
+          x: square / 2,
+          y: middle(),
+          size: fontSize,
+        }
+      : null,
+    draw: frames[shape] ?? null,
+  }
 }
 
 export function drawBackground(sink: Sink, scene: Scene) {
@@ -237,13 +335,9 @@ export function drawBackground(sink: Sink, scene: Scene) {
 
 export function createScene(matrix: Matrix, style: QrStyle): Scene {
   const { size } = matrix
-  const label = style.frame === 'none' ? '' : style.label.trim()
-  const boxed = style.frame === 'box' && label !== ''
-  const border = boxed ? Math.max(1, Math.round(size * 0.03)) : 0
-  const offset = QUIET + border
-  const square = size + offset * 2
-  const band = label ? Math.round(size * 0.2) + 2 : 0
-  const height = square + band
+  const text = style.frame === 'none' ? '' : style.label.trim()
+  const frame = layoutFrame(style, size, text)
+  const { left, top } = frame
 
   const hole = style.logo ? logoModules(size, style.logoSize) : 0
   const holeStart = (size - hole) / 2
@@ -255,51 +349,34 @@ export function createScene(matrix: Matrix, style: QrStyle): Scene {
     !(x >= holeStart && x < holeEnd && y >= holeStart && y < holeEnd) &&
     matrix.get(x, y)
 
-  const radius = boxed ? square * 0.06 : 0
-  const ink = inkPaint(style, size, offset)
-  const shapes: Shape[] = []
-
-  if (boxed) {
-    shapes.push({
-      paint: { kind: 'solid', color: style.ink },
-      draw(sink) {
-        roundRect(sink, 0, 0, square, height, all(radius))
-        const inner = Math.max(0, radius - border)
-        reversed(sink, border, border, square - border * 2, all(inner))
-      },
-    })
-  }
-  shapes.push(
-    { paint: ink, draw: (sink) => drawDots(shifted(sink, offset), style, size, on) },
-    {
-      paint: style.eyeColor ? { kind: 'solid', color: style.eyeColor } : ink,
-      draw: (sink) => drawEyes(shifted(sink, offset), style, size),
-    },
-  )
-
+  const ink = inkPaint(style, size, left, top)
+  const frameShapes: Shape[] = frame.draw
+    ? [{ paint: { kind: 'solid', color: style.ink }, draw: frame.draw }]
+    : []
   const pad = hole ? 0.5 : 0
+
   return {
-    width: square,
-    height,
+    width: frame.width,
+    height: frame.height,
     background: style.transparent ? null : style.paper,
-    radius,
-    shapes,
+    radius: frame.radius,
+    frameShapes: frameShapes.length,
+    shapes: [
+      ...frameShapes,
+      { paint: ink, draw: (sink) => drawDots(shifted(sink, left, top), style, size, on) },
+      {
+        paint: style.eyeColor ? { kind: 'solid', color: style.eyeColor } : ink,
+        draw: (sink) => drawEyes(shifted(sink, left, top), style, size),
+      },
+    ],
     logo: style.logo
       ? {
           href: style.logo,
-          x: offset + holeStart + pad,
-          y: offset + holeStart + pad,
+          x: left + holeStart + pad,
+          y: top + holeStart + pad,
           size: hole - pad * 2,
         }
       : null,
-    label: label
-      ? {
-          text: label,
-          color: boxed ? (style.transparent ? '#ffffff' : style.paper) : style.ink,
-          x: square / 2,
-          y: square + band / 2 - (boxed ? border / 2 : QUIET / 2),
-          size: Math.min(band * 0.62, (square * 0.86) / (label.length * 0.6)),
-        }
-      : null,
+    label: frame.label && { ...frame.label, text },
   }
 }

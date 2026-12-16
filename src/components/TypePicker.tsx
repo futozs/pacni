@@ -1,33 +1,89 @@
 'use client'
 
+import {
+  AtSign,
+  Barcode,
+  Bitcoin,
+  Calendar,
+  ChevronDown,
+  Contact,
+  Euro,
+  File,
+  Link,
+  List,
+  Lock,
+  type LucideIcon,
+  Mail,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  Pencil,
+  Phone,
+  ShieldCheck,
+  Wifi,
+} from 'lucide-react'
 import { useState } from 'react'
 import { payloadTypes } from '@/core/payloads'
 
-const FIRST = ['wifi', 'contact', 'event']
+const ICONS: Record<string, LucideIcon> = {
+  auto: Link,
+  wifi: Wifi,
+  contact: Contact,
+  event: Calendar,
+  place: MapPin,
+  email: Mail,
+  sms: MessageSquare,
+  call: Phone,
+  whatsapp: MessageCircle,
+  social: AtSign,
+  links: List,
+  dynamic: Pencil,
+  locked: Lock,
+  euro: Euro,
+  bitcoin: Bitcoin,
+  product: Barcode,
+  twoFactor: ShieldCheck,
+  raw: File,
+}
+
+const all = [{ id: 'auto', label: 'URL / bármi' }, ...payloadTypes]
+const FIRST = 4
 
 export function TypePicker({ active, onPick }: { active: string; onPick(id: string): void }) {
-  const [all, setAll] = useState(false)
-  const shown = payloadTypes.filter(({ id }) => all || FIRST.includes(id) || id === active)
+  const [open, setOpen] = useState(false)
+  const first = all.slice(0, FIRST)
+  const chosen = all.find(({ id }) => id === active)
+  const closed = chosen && !first.includes(chosen) ? [...first.slice(0, FIRST - 1), chosen] : first
   return (
-    <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">Mit szeretnél a kódba tenni?</legend>
-      {[{ id: 'auto', label: 'Bármi' }, ...shown].map(({ id, label }) => (
-        <label key={id} className="chip">
-          <input
-            type="radio"
-            name="tipus"
-            value={id}
-            checked={active === id}
-            onChange={() => onPick(id)}
-          />
-          {label}
-        </label>
-      ))}
-      {!all && (
-        <button type="button" className="button button-quiet" onClick={() => setAll(true)}>
-          Több fajta
-        </button>
-      )}
+    <fieldset>
+      <legend className="heading">Mi legyen a QR-kódban?</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(open ? all : closed).map(({ id, label }) => {
+          const Icon = ICONS[id] ?? File
+          return (
+            <label key={id} className="type">
+              <input
+                type="radio"
+                name="tipus"
+                value={id}
+                checked={active === id}
+                onChange={() => onPick(id)}
+              />
+              <Icon aria-hidden="true" />
+              {label}
+            </label>
+          )
+        })}
+      </div>
+      <button
+        type="button"
+        className="button button-quiet mt-2 w-full"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Kevesebb' : 'Továbbiak'}
+        <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+      </button>
     </fieldset>
   )
 }

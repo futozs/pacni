@@ -29,12 +29,13 @@ export function makeCode(source: Ready, style: QrStyle): Made {
   if (!failure) throw new Error('unreachable')
   if (style.logo && !plain) {
     return {
-      tooLong: 'Logóval ennyi adat már nem fér bele. Vedd le a logót, vagy rövidíts a szövegen.',
+      tooLong: 'Logóval ennyi adat nem fér el.',
     }
   }
   const count = overflow(payload, failure)
   return {
-    tooLong: `Ez túl hosszú egy QR-kódba. ${count > 0 ? `Hagyj el belőle legalább ${count} betűt` : 'Rövidíts rajta'}, vagy tedd fel valahová, és annak a linkjét írd be.`,
+    tooLong:
+      count > 0 ? `Túl hosszú, rövidítsd legalább ${count} karakterrel.` : 'Túl hosszú, rövidítsd.',
   }
 }
 

@@ -31,7 +31,7 @@ const NAMES: Partial<Record<DetectedKind, string>> = {
   contact: 'Névjegy',
   event: 'Esemény',
   payment: 'Fizetés',
-  secret: 'Kétlépcsős kód',
+  secret: '2FA',
 }
 
 export function resolve(source: Source): Resolved {

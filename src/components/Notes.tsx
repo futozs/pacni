@@ -1,30 +1,30 @@
+import { TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { DetectedKind } from '@/core/detect'
 import { redirectorOf, withoutTracking } from '@/core/payloads/link'
-import { Icon } from './Icon'
 
-const EFFECTS: Record<DetectedKind, string> = {
-  text: 'Ez sima szöveg. Beolvasás után megjelenik a telefonon.',
-  link: 'Ez egy link. Beolvasás után megnyílik.',
-  email: 'Ez egy email cím. Beolvasás után új levél nyílik neki.',
-  phone: 'Ez egy telefonszám. Beolvasás után egy koppintással hívható.',
-  place: 'Ez egy hely. Beolvasás után megnyílik a térképen.',
-  wifi: 'Ez egy kész Wi-Fi kód. Aki beolvassa, csatlakozhat.',
-  contact: 'Ez egy kész névjegy. Beolvasás után elmenthető.',
-  event: 'Ez egy kész esemény. Beolvasás után bekerülhet a naptárba.',
-  payment: 'Ez egy kész fizetési kód. A banki app tudja beolvasni.',
-  secret: 'Ez egy kétlépcsős azonosító. Csak a saját hitelesítő appodba olvasd be.',
-  ready: 'Ezt a formátumot a telefon a megfelelő alkalmazással nyitja meg.',
-  dangerous: 'Ez programot futtató link. A telefonok nem nyitják meg, inkább ne használd.',
+const KINDS: Record<DetectedKind, string> = {
+  text: 'Szöveg',
+  link: 'Link',
+  email: 'Email cím',
+  phone: 'Telefonszám',
+  place: 'Hely a térképen',
+  wifi: 'Wi-Fi',
+  contact: 'Névjegy',
+  event: 'Esemény',
+  payment: 'Fizetés',
+  secret: 'Kétlépcsős azonosító',
+  ready: 'Alkalmazáslink',
+  dangerous: 'Veszélyes link, a telefonok nem nyitják meg.',
 }
 
 export function Warning({ children }: { children: ReactNode }) {
   return (
-    <div className="flex gap-3 rounded-xl border-2 border-pen p-4">
-      <span className="mt-0.5 flex-none text-pen">
-        <Icon name="warning" />
-      </span>
-      <div className="grid min-w-0 flex-1 justify-items-start gap-2">{children}</div>
+    <div className="flex items-start gap-3 rounded-lg border border-pen p-3">
+      <TriangleAlert aria-hidden="true" className="mt-0.5 flex-none text-pen" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+        {children}
+      </div>
     </div>
   )
 }
@@ -45,35 +45,33 @@ export function DetectedNote({
   const owner = kind === 'link' ? redirectorOf(payload) : null
   const clean = kind === 'link' ? withoutTracking(payload) : payload
   return (
-    <div className="grid gap-3">
-      <p className="flex flex-wrap items-center gap-x-2">
-        <span>{EFFECTS[kind]}</span>
-        {(kind !== 'text' || asText) && (
-          <button
-            type="button"
-            className="button button-quiet -ml-3"
-            onClick={() => onAsText(!asText)}
-          >
-            {asText ? 'Mégis felismerjük' : 'Inkább sima szövegként'}
-          </button>
-        )}
-      </p>
+    <>
+      {(kind !== 'text' || asText) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p>{KINDS[kind]}</p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={asText}
+              onChange={(event) => onAsText(event.target.checked)}
+            />
+            Sima szövegként
+          </label>
+        </div>
+      )}
       {owner && (
         <Warning>
-          <p>
-            Ez egy átirányító link, a gazdája: {owner}. Számolhatják, ki nyitja meg, és később ki is
-            kapcsolhatják. Ha tudod, a végső oldal címét írd be.
-          </p>
+          <p>Rövidített link ({owner}), a szolgáltató bármikor megszüntetheti.</p>
         </Warning>
       )}
       {clean !== payload && (
         <Warning>
-          <p>Ebben a linkben követőkód van. Nélküle is ugyanoda visz, és egyszerűbb lesz a kód.</p>
+          <p>Követés van a linkben.</p>
           <button type="button" className="button" onClick={() => onReplace(clean)}>
-            Követőkód levágása
+            Eltávolítás
           </button>
         </Warning>
       )}
-    </div>
+    </>
   )
 }

@@ -10,11 +10,11 @@ export interface Field {
     | 'email'
     | 'url'
     | 'number'
+    | 'date'
     | 'datetime-local'
     | 'select'
     | 'checkbox'
   placeholder?: string
-  help?: string
   required?: boolean
   optional?: boolean
   maxLength?: number
@@ -28,8 +28,6 @@ export type Values = Record<string, string>
 export interface PayloadType {
   id: string
   label: string
-  title: string
-  effect: string
   fields: Field[]
   sensitive?: boolean
   encoding?: EncodeOptions

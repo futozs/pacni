@@ -28,7 +28,7 @@ export function readBytes(image: Pixels, timeLimit = 500): Uint8Array | null {
 }
 
 export function readText(image: Pixels): string | null {
-  const bytes = readBytes(image, 2000)
+  const bytes = readBytes(image, 300)
   if (!bytes) return null
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -63,6 +63,8 @@ export function roughen(image: Pixels, modules: number, pixelsPerModule = 3.3): 
   const width = Math.ceil((modules + 8) * pixelsPerModule)
   const height = Math.ceil((rows + 8) * pixelsPerModule)
   const data = new Uint8ClampedArray(width * height * 4)
+  // Around the code the paper goes on in its own colour, so only the code is judged.
+  const [paperR = 255, paperG = 255, paperB = 255] = image.data
   let seed = 7
   const noise = () => {
     seed = (seed * 16807) % 2147483647
@@ -79,9 +81,9 @@ export function roughen(image: Pixels, modules: number, pixelsPerModule = 3.3): 
         const x = Math.floor((u * cos + v * sin + modules / 2) / ratio)
         const y = Math.floor((-u * sin + v * cos + rows / 2) / ratio)
         if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
-          r += 255
-          g += 255
-          b += 255
+          r += paperR
+          g += paperG
+          b += paperB
           continue
         }
         const at = (y * image.width + x) * 4

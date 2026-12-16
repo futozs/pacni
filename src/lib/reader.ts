@@ -68,17 +68,33 @@ export async function checkCode(code: Code, payload: Payload): Promise<Reading> 
   return response.reading
 }
 
-export async function readCode(file: Blob): Promise<string | null> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+async function readPixels(source: CanvasImageSource, width: number, height: number, limit: number) {
+  const scale = Math.min(1, limit / Math.max(width, height))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
+  canvas
+    .getContext('2d', { willReadFrequently: true })
+    ?.drawImage(source, 0, 0, canvas.width, canvas.height)
   const response = await ask({ task: 'read', image: pixelsOf(canvas) })
   return response.task === 'read' ? response.text : null
 }
+
+export async function readImage(file: Blob): Promise<string | null> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    for (const limit of [1600, 800, 400]) {
+      const text = await readPixels(bitmap, bitmap.width, bitmap.height, limit)
+      if (text !== null) return text
+    }
+    return null
+  } finally {
+    bitmap.close()
+  }
+}
+
+export const readFrame = (video: HTMLVideoElement) =>
+  readPixels(video, video.videoWidth, video.videoHeight, 800)
 
 function pixelsOf(canvas: HTMLCanvasElement): Pixels {
   const context = canvas.getContext('2d', { willReadFrequently: true })

@@ -9,7 +9,7 @@ const MAX_PAYMENT_BYTES = 331
 function iban(values: Values): string {
   const value = compactIban(required(values, 'iban', 'Írd be a számlaszámot (IBAN).'))
   if (!isValidIban(value)) {
-    throw new FieldError('iban', 'Ez a számlaszám hibás. Nézd meg, nem maradt-e ki egy szám.')
+    throw new FieldError('iban', 'Hibás számlaszám.')
   }
   return value
 }
@@ -17,28 +17,32 @@ function iban(values: Values): string {
 function limited(values: Values, field: string, limit: number): string {
   const value = singleLine(values[field] ?? '')
   if ([...value].length > limit) {
-    throw new FieldError(field, `Ez legfeljebb ${limit} betű lehet.`)
+    throw new FieldError(field, `Legfeljebb ${limit} karakter.`)
   }
   return value
 }
 
 function checkedSize(payload: string): string {
   if (byteLength(payload) > MAX_PAYMENT_BYTES) {
-    throw new FieldError('message', 'A közlemény túl hosszú, rövidíts rajta.')
+    throw new FieldError('message', 'Túl hosszú közlemény.')
   }
   return payload
 }
 
 export const euroTransfer: PayloadType = {
   id: 'euro',
-  label: 'Utalás euróban',
-  title: 'Utalás euróban',
-  effect: 'Az európai banki appok kitöltik belőle az utalást (EPC-kód).',
+  label: 'Utalás (€)',
   sensitive: true,
   plain: true,
   encoding: PAYMENT_ENCODING,
   fields: [
-    { name: 'name', label: 'Kinek?', placeholder: 'Kovács Anna', required: true, maxLength: 70 },
+    {
+      name: 'name',
+      label: 'Kedvezményezett',
+      placeholder: 'Kovács Anna',
+      required: true,
+      maxLength: 70,
+    },
     {
       name: 'iban',
       label: 'Számlaszám (IBAN)',
@@ -55,7 +59,7 @@ export const euroTransfer: PayloadType = {
     { name: 'message', label: 'Közlemény', optional: true, maxLength: 140 },
   ],
   build(values) {
-    required(values, 'name', 'Írd be, ki kapja a pénzt.')
+    required(values, 'name', 'Írd be a kedvezményezettet.')
     const name = limited(values, 'name', 70)
     const account = iban(values)
     const message = limited(values, 'message', 140)
@@ -89,7 +93,7 @@ export function buildForintTransfer(transfer: ForintTransfer): string {
     throw new FieldError('iban', 'Ez nem érvényes magyar számlaszám.')
   }
   if (!/^[A-Z]{6}[A-Z\d]{2}([A-Z\d]{3})?$/.test(transfer.bic)) {
-    throw new FieldError('bic', 'Ez nem érvényes BIC-kód.')
+    throw new FieldError('bic', 'Ez nem érvényes BIC.')
   }
   if (!/^\d{14}\+[12]$/.test(transfer.validUntil)) {
     throw new FieldError('validUntil', 'Az érvényesség formátuma: ÉÉÉÉHHNNóóppmm+Z.')
@@ -120,8 +124,6 @@ export function buildForintTransfer(transfer: ForintTransfer): string {
 export const bitcoin: PayloadType = {
   id: 'bitcoin',
   label: 'Bitcoin',
-  title: 'Bitcoin',
-  effect: 'A tárca app kitölti belőle a fizetést.',
   sensitive: true,
   fields: [
     { name: 'address', label: 'Bitcoin-cím', placeholder: 'bc1q…', required: true },
@@ -137,7 +139,7 @@ export const bitcoin: PayloadType = {
   build(values) {
     const address = required(values, 'address', 'Írd be a Bitcoin-címet.')
     if (!/^(bc1[a-z\d]{11,71}|BC1[A-Z\d]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(address)) {
-      throw new FieldError('address', 'Ez nem Bitcoin-címnek néz ki.')
+      throw new FieldError('address', 'Hibás Bitcoin-cím.')
     }
     const parts: string[] = []
     const amount = (values.amount ?? '').replace(/\s/g, '').replace(',', '.')

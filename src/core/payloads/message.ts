@@ -16,9 +16,7 @@ const query = (parts: Record<string, string | undefined>) => {
 
 export const call: PayloadType = {
   id: 'call',
-  label: 'Telefonhívás',
-  title: 'Telefonhívás',
-  effect: 'Beolvasás után egy koppintással hívható a szám.',
+  label: 'Hívás',
   fields: [
     {
       name: 'phone',
@@ -35,12 +33,10 @@ export const call: PayloadType = {
 export const sms: PayloadType = {
   id: 'sms',
   label: 'SMS',
-  title: 'SMS',
-  effect: 'Beolvasás után egy megírt SMS nyílik meg, csak el kell küldeni.',
   fields: [
     {
       name: 'phone',
-      label: 'Kinek?',
+      label: 'Telefonszám',
       type: 'tel',
       placeholder: '06 30 123 4567',
       required: true,
@@ -54,12 +50,10 @@ export const sms: PayloadType = {
 export const email: PayloadType = {
   id: 'email',
   label: 'Email',
-  title: 'Email',
-  effect: 'Beolvasás után egy megírt levél nyílik meg, csak el kell küldeni.',
   fields: [
     {
       name: 'to',
-      label: 'Kinek?',
+      label: 'Címzett',
       type: 'email',
       placeholder: 'anna@pelda.hu',
       required: true,
@@ -80,8 +74,6 @@ export const email: PayloadType = {
 export const whatsapp: PayloadType = {
   id: 'whatsapp',
   label: 'WhatsApp',
-  title: 'WhatsApp',
-  effect: 'Beolvasás után megnyílik a WhatsApp-beszélgetés veled.',
   fields: [
     {
       name: 'phone',
@@ -95,7 +87,7 @@ export const whatsapp: PayloadType = {
   build(values) {
     const number = phone(values)
     if (!number.startsWith('+')) {
-      throw new FieldError('phone', 'Írd elé az országkódot, például +36.')
+      throw new FieldError('phone', 'Kezdd +36-tal vagy 06-tal.')
     }
     return `https://wa.me/${number.slice(1)}${query({ text: values.text })}`
   },

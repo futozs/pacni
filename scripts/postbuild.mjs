@@ -19,7 +19,7 @@ const policy = (scripts) =>
     "font-src 'self'",
     "worker-src 'self'",
     "manifest-src 'self'",
-    "connect-src 'none'",
+    "connect-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ')
@@ -57,7 +57,7 @@ const shared = [
   'X-Content-Type-Options: nosniff',
   'Referrer-Policy: no-referrer',
   'Cross-Origin-Opener-Policy: same-origin',
-  'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
   'Strict-Transport-Security: max-age=31536000',
 ]
 const lines = (headers) => headers.map((header) => `  ${header}`).join('\n')
@@ -65,7 +65,7 @@ writeFileSync(
   join(OUT, '_headers'),
   `/*
 ${lines(shared)}
-  Content-Security-Policy: connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 /sw.js

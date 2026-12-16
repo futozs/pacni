@@ -1,17 +1,22 @@
-'use client'
+import { ChevronDown } from 'lucide-react'
+import type { ReactNode } from 'react'
 
-import { type ReactNode, useState } from 'react'
-import { Icon } from './Icon'
-
-export function Fold({ title, children }: { title: string; children: ReactNode }) {
-  const [opened, setOpened] = useState(false)
+export function Fold({
+  title,
+  group,
+  children,
+}: {
+  title: string
+  group?: string
+  children: ReactNode
+}) {
   return (
-    <details className="fold" onToggle={(event) => event.currentTarget.open && setOpened(true)}>
+    <details className="fold" name={group}>
       <summary>
-        <h2>{title}</h2>
-        <Icon name="plus" />
+        {title}
+        <ChevronDown aria-hidden="true" />
       </summary>
-      {opened && <div className="grid gap-6 pb-10 pt-2">{children}</div>}
+      <div className="grid gap-4 pb-4">{children}</div>
     </details>
   )
 }

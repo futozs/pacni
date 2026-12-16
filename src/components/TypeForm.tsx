@@ -5,6 +5,7 @@ import { MAX_BYTES } from '@/core/encode'
 import type { Field, PayloadType, Values } from '@/core/payloads'
 import { toBase64 } from '@/core/payloads/raw'
 import { FileButton } from './FileButton'
+import { Fold } from './Fold'
 
 function FieldInput({
   field,
@@ -20,22 +21,20 @@ function FieldInput({
   onBlur(): void
 }) {
   const id = `mezo-${field.name}`
-  const describedBy = [error && `${id}-hiba`, field.help && `${id}-sugo`].filter(Boolean).join(' ')
   const common = {
     id,
     value,
     onBlur,
     className: 'field',
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': describedBy || undefined,
+    'aria-describedby': error ? `${id}-hiba` : undefined,
   }
 
   if (field.type === 'checkbox') {
     return (
-      <label className="flex min-h-12 items-center gap-3">
+      <label className="check">
         <input
           type="checkbox"
-          className="size-6"
           checked={value === 'true'}
           onChange={(event) => onChange(event.target.checked ? 'true' : '')}
         />
@@ -83,11 +82,6 @@ function FieldInput({
           {error}
         </p>
       )}
-      {field.help && (
-        <p id={`${id}-sugo`} className="text-base text-ink-soft">
-          {field.help}
-        </p>
-      )}
     </div>
   )
 }
@@ -122,9 +116,7 @@ export function TypeForm({
 
   const pickFile = async (file: File) => {
     if (file.size > MAX_BYTES.L) {
-      setFileError(
-        `Ez a fájl ${Math.ceil(file.size / 1024)} KB, egy QR-kódba viszont csak 2,9 KB fér. Tedd fel a saját tárhelyedre, és a linkjéből csinálj kódot.`,
-      )
+      setFileError('Túl nagy fájl, legfeljebb 2,9 KB fér bele.')
       return
     }
     setFileError(null)
@@ -133,23 +125,15 @@ export function TypeForm({
   }
 
   return (
-    <div className="grid gap-5">
-      <p>{type.effect}</p>
+    <div className="grid gap-4">
       {type.id === 'raw' && (
         <div className="grid justify-items-start gap-2">
-          <FileButton onFile={pickFile}>Kis fájl kiválasztása</FileButton>
+          <FileButton onFile={pickFile}>Fájl kiválasztása</FileButton>
           {fileError && <p className="font-semibold text-pen">{fileError}</p>}
         </div>
       )}
       {visible.map(input)}
-      {folded.length > 0 && (
-        <details>
-          <summary className="min-h-12 cursor-pointer py-2 font-semibold underline decoration-2 underline-offset-4">
-            További adatok
-          </summary>
-          <div className="grid gap-5 pt-3">{folded.map(input)}</div>
-        </details>
-      )}
+      {folded.length > 0 && <Fold title="További adatok">{folded.map(input)}</Fold>}
     </div>
   )
 }

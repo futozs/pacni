@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseBatch, uniqueNames } from '@/core/batch'
+import { numberedRows, parseBatch, uniqueNames } from '@/core/batch'
 import {
   fromFile,
   type HistoryEntry,
@@ -135,6 +135,15 @@ describe('forrás', () => {
 })
 
 describe('tömeges készítés', () => {
+  test('sorszámozás', () => {
+    expect(numberedRows('pelda.hu/{n}?n={n}', 9, 10)).toEqual([
+      { name: '9', data: 'pelda.hu/9?n=9' },
+      { name: '10', data: 'pelda.hu/10?n=10' },
+    ])
+    expect(numberedRows('pelda.hu', 1, 5)).toEqual([])
+    expect(numberedRows('{n}', 5, 1)).toEqual([])
+  })
+
   test('soronként egy adat, név nélkül vagy névvel', () => {
     expect(parseBatch('a.hu\n\nb.hu\r\n')).toEqual([
       { name: 'a.hu', data: 'a.hu' },

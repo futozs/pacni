@@ -107,18 +107,19 @@ export const trim = (entries: HistoryEntry[], limit = MAX_ENTRIES): HistoryEntry
   return result
 }
 
-const sameSource = (a: Source, b: Source) => JSON.stringify(a) === JSON.stringify(b)
+const identity = (source: Source) =>
+  source.mode === 'form' && source.values.slug ? source.values.slug : JSON.stringify(source)
 
 export function remember(
   entries: HistoryEntry[],
-  added: Pick<HistoryEntry, 'name' | 'source' | 'style'>,
+  added: Pick<HistoryEntry, 'name' | 'source' | 'style'> & { pinned?: boolean },
   now: number,
   id: string,
 ): HistoryEntry[] {
-  const previous = entries.find((entry) => sameSource(entry.source, added.source))
+  const previous = entries.find((entry) => identity(entry.source) === identity(added.source))
   const entry: HistoryEntry = previous
-    ? { ...previous, style: added.style, at: now }
-    : { ...added, id, at: now, pinned: false }
+    ? { ...previous, ...added, at: now }
+    : { pinned: false, ...added, id, at: now }
   return trim([entry, ...entries.filter((other) => other !== previous)])
 }
 

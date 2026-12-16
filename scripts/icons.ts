@@ -1,17 +1,10 @@
 import { writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
-import { blotPolygon } from '../src/core/blot'
+import { blotPoints } from '../src/core/blot'
 
 const INK = '#17245c'
-const points = blotPolygon('p4')
-  .slice('polygon('.length, -1)
-  .split(',')
-  .map((point) =>
-    point
-      .split(' ')
-      .map((value) => (Number.parseFloat(value) * 5.12).toFixed(1))
-      .join(','),
-  )
+const points = blotPoints('p4', { halfWidth: 0.3, halfHeight: 0.3 })
+  .map((point) => point.map((value) => (value * 512).toFixed(1)).join(','))
   .join(' ')
 
 const eye =
