@@ -50,7 +50,7 @@ export const defaultStyle: QrStyle = {
   paper: '#ffffff',
   transparent: false,
   logo: null,
-  logoSize: 0.22,
+  logoSize: 0.2,
   frame: 'none',
   label: 'Olvass be',
 }

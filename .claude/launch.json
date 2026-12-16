@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "pacni", "runtimeExecutable": "bun", "runtimeArgs": ["run", "start"], "port": 3000 },
+    { "name": "pacni-dev", "runtimeExecutable": "bun", "runtimeArgs": ["run", "dev"], "port": 3000 }
+  ]
+}
