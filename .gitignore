@@ -11,3 +11,4 @@ playwright-report/
 .DS_Store
 # Kutatás, terv és promptok az AI munkamenetekhez, nem publikusak.
 kezdo-docs/
+next-env.d.ts

@@ -1,0 +1,9 @@
+pre-commit:
+  jobs:
+    - name: biome
+      glob: "*.{ts,tsx,js,mjs,css,json}"
+      run: bunx biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+pre-push:
+  jobs:
+    - run: bun run typecheck && bun run test

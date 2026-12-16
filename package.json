@@ -1,0 +1,49 @@
+{
+  "name": "pacni",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/postbuild.mjs",
+    "start": "node scripts/serve.mjs",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "size": "node scripts/size.mjs",
+    "ci": "bun run lint && bun run typecheck && bun run test && bun run build && bun run size && bun run e2e",
+    "prepare": "lefthook install || true"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "fflate": "0.8.4",
+    "lean-qr": "2.7.4",
+    "next": "16.5.2",
+    "qr": "0.7.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "@resvg/resvg-js": "2.6.2",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "babel-plugin-react-compiler": "1.0.0",
+    "fast-check": "4.11.0",
+    "happy-dom": "21.0.4",
+    "lefthook": "2.3.3",
+    "pngjs": "7.0.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "zxing-wasm": "3.1.9"
+  }
+}
