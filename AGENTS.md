@@ -44,6 +44,7 @@ Next.js (App Router, `output: 'export'`, React Compiler), React, TypeScript stri
 - Style limits (dot radius, eye roundness, logo size, contrast) are measured, not chosen. Change one only together with a green `tests/readability.test.ts`.
 - Barcode sizes come from the GS1 General Specifications 26.0 (sections 5.2, 5.3, 5.12). Do not scale them freely.
 - `SITE` in `src/core/site.ts` is printed on paper by visitors. Changing it breaks every editable, locked and link-page QR code in the world.
+- Imports in `api/` and between files in `server/` need the `.js` ending: Vercel runs them as plain Node modules, without bundling.
 - `server/schema.sql` is split at `;`, so no statement may contain one inside.
 - The code object checked by `useReading` must keep its identity between renders (`useMemo` in `Studio.tsx`), otherwise the check restarts forever. Do not leave this to the React Compiler, which silently skips components it cannot compile.
 - The blot follows the size of the card (`cardWidth`, `blotPoints` in `src/core/blot.ts`) and must always reach past its corners. An end-to-end test measures it.

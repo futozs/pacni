@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless'
-import { handle } from '../server/links'
+import { handle } from '../server/links.js'
 
 const url = process.env.DATABASE_URL
 const sql = url ? neon(url) : null

@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto'
-import { checkTarget, isMalicious } from './target'
+import { checkTarget, isMalicious } from './target.js'
 
 export type Query = (text: string, values?: unknown[]) => Promise<Record<string, unknown>[]>
 
