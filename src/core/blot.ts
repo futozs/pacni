@@ -1,4 +1,4 @@
-const POINTS = 168
+const POINTS = 360
 
 function random(seed: string) {
   let state = 2166136261
@@ -36,7 +36,7 @@ export function blotPolygon(seed: string): string {
       const distance = Math.atan2(Math.sin(angle - finger.angle), Math.cos(angle - finger.angle))
       radius += finger.reach * Math.exp(-((distance / finger.width) ** 2))
     }
-    const r = Math.min(radius, 1) * 50
+    const r = (radius < 0.88 ? radius : 0.88 + 0.12 * Math.tanh((radius - 0.88) / 0.12)) * 50
     return `${(50 + r * Math.cos(angle)).toFixed(2)}% ${(50 + r * Math.sin(angle)).toFixed(2)}%`
   })
   return `polygon(${points.join(',')})`
@@ -55,8 +55,8 @@ export function blotDrops(seed: string, count: number): Drop[] {
     const angle = (turn + (index + next() * 0.6) / count) * Math.PI * 2
     const distance = 0.5 + next() * 0.08
     return {
-      x: Math.cos(angle) * distance,
-      y: Math.sin(angle) * distance,
+      x: Math.max(-0.49, Math.min(0.49, Math.cos(angle) * distance)),
+      y: Math.max(-0.49, Math.min(0.44, Math.sin(angle) * distance)),
       scale: 0.25 + next() ** 2 * 0.75,
     }
   })

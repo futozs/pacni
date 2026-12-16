@@ -130,7 +130,7 @@ test('előzmények: megnyitás, törlés, visszavonás, újratöltés', async ({
 
 test('kész kód kiolvasása képből', async ({ page }) => {
   await input(page).fill('https://bit.ly/valami')
-  await expect(page.getByText(/Bitly szolgáltatón keresztül/)).toBeVisible()
+  await expect(page.getByText(/a gazdája: Bitly/)).toBeVisible()
   await expect(good(page)).toBeVisible()
   const { file } = await save(page)
   await input(page).fill('')

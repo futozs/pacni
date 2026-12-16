@@ -172,9 +172,11 @@ function Check({
 
 export function StylePanel({
   style,
+  preview,
   onChange,
 }: {
   style: QrStyle
+  preview: string | null
   onChange(changes: Partial<QrStyle>): void
 }) {
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -193,6 +195,11 @@ export function StylePanel({
 
   return (
     <>
+      {preview && (
+        <div className="pointer-events-none sticky top-3 z-20 -mb-32 size-26 justify-self-end rounded-xl border-2 border-ink bg-paper p-1 lg:hidden">
+          <img src={preview} alt="" width={96} height={96} className="size-full object-contain" />
+        </div>
+      )}
       <fieldset>
         <legend className="pb-2 font-semibold">Kész minták</legend>
         <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">

@@ -61,8 +61,8 @@ export function DetectedNote({
       {owner && (
         <Warning>
           <p>
-            Ez a link a(z) {owner} szolgáltatón keresztül megy. Ők számolhatják, ki nyitja meg, és
-            később ki is kapcsolhatják. Ha tudod, a végső oldal címét írd be.
+            Ez egy átirányító link, a gazdája: {owner}. Számolhatják, ki nyitja meg, és később ki is
+            kapcsolhatják. Ha tudod, a végső oldal címét írd be.
           </p>
         </Warning>
       )}

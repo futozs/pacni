@@ -93,10 +93,10 @@ export function Studio() {
       <main className="studio" ref={top}>
         <div className="relative z-10 grid content-start gap-6">
           <div className="grid gap-2">
-            <h1 className="text-balance text-[2.5rem] font-extrabold leading-[1.05] tracking-tight sm:text-[3.25rem]">
+            <h1 className="text-balance text-[min(2.5rem,9.6vw)] font-extrabold leading-[1.05] tracking-tight sm:text-[3.25rem]">
               Írj be bármit, <span className="whitespace-nowrap">QR-kód</span> lesz belőle.
             </h1>
-            <p className="text-xl">Ingyen van, nem jár le, és senki nem követi.</p>
+            <p className="text-balance text-xl">Ingyen van, nem jár le, és senki nem követi.</p>
           </div>
           <TypePicker active={active} onPick={setActive} />
           {type ? (
@@ -153,7 +153,7 @@ export function Studio() {
                 checked={keepSecret}
                 onChange={(event) => setKeepSecret(event.target.checked)}
               />
-              Ezt is jegyezd meg ezen a gépen, pedig titkos adat van benne
+              Ezt is jegyezd meg ezen a gépen (titkos adat van benne)
             </label>
           )}
         </div>
@@ -178,6 +178,7 @@ export function Studio() {
               <Suspense fallback={<p>Betöltjük…</p>}>
                 <StylePanel
                   style={style}
+                  preview={image}
                   onChange={(changes) => setStyle((current) => ({ ...current, ...changes }))}
                 />
               </Suspense>

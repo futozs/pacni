@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { payloadTypes } from '@/core/payloads'
 
-const FIRST = ['wifi', 'contact', 'event', 'place']
+const FIRST = ['wifi', 'contact', 'event']
 
 export function TypePicker({ active, onPick }: { active: string; onPick(id: string): void }) {
   const [all, setAll] = useState(false)
