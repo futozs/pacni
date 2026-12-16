@@ -1,3 +1,4 @@
+import type { BarcodeKind } from './barcode'
 import { type DetectedKind, detect, isSensitiveKind } from './detect'
 import type { EncodeOptions, Payload } from './encode'
 import { FieldError, payloadType, type Values } from './payloads'
@@ -17,6 +18,7 @@ export type Resolved =
       sensitive: boolean
       plain: boolean
       encoding?: EncodeOptions
+      barcode?: BarcodeKind
     }
 
 const NAME_LENGTH = 60
@@ -47,6 +49,7 @@ export function resolve(source: Source): Resolved {
         sensitive: type.sensitive ?? false,
         plain: type.plain ?? false,
         encoding: type.encoding,
+        barcode: type.barcode?.(source.values),
       }
     } catch (error) {
       if (!(error instanceof FieldError)) throw error

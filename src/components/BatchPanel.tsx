@@ -1,9 +1,13 @@
 'use client'
 
+import { BARCODES, type BarcodeKind } from '@/core/barcode'
 import { PLACEHOLDER } from '@/core/batch'
+import { BARCODE_LABELS } from '@/core/payloads/barcode'
+import { Choice } from './Choice'
 import { FileButton } from './FileButton'
 
 export interface BatchInput {
+  symbol: 'qr' | BarcodeKind
   mode: 'list' | 'numbers'
   text: string
   pattern: string
@@ -11,7 +15,19 @@ export interface BatchInput {
   to: number
 }
 
-export const emptyBatch: BatchInput = { mode: 'list', text: '', pattern: '', from: 1, to: 100 }
+export const emptyBatch: BatchInput = {
+  symbol: 'qr',
+  mode: 'list',
+  text: '',
+  pattern: '',
+  from: 1,
+  to: 100,
+}
+
+const SYMBOLS = [
+  { value: 'qr', label: 'QR-kód' },
+  ...BARCODES.map((value) => ({ value, label: BARCODE_LABELS[value] })),
+] as const
 
 const MODES = [
   { id: 'list', label: 'Lista' },
@@ -39,10 +55,18 @@ export function BatchPanel({
       />
     </label>
   )
+  const qr = input.symbol === 'qr'
   return (
     <>
+      <h2 className="heading mb-0">Tömeggyártás</h2>
+      <Choice
+        label="Mi készüljön?"
+        value={input.symbol}
+        options={SYMBOLS}
+        onChange={(symbol) => onChange({ ...input, symbol })}
+      />
       <fieldset className="flex flex-wrap gap-2">
-        <legend className="heading">Több QR-kód egyszerre</legend>
+        <legend className="sr-only">Adatok</legend>
         {MODES.map(({ id, label }) => (
           <label key={id} className="chip">
             <input
@@ -59,13 +83,17 @@ export function BatchPanel({
         <>
           <div className="grid gap-1.5">
             <label htmlFor="lista" className="font-semibold">
-              Soronként egy QR-kód
+              {qr ? 'Soronként egy QR-kód' : 'Soronként egy szám'}
             </label>
             <textarea
               id="lista"
               className="field"
               rows={7}
-              placeholder={'1. asztal; pelda.hu/asztal/1\n2. asztal; pelda.hu/asztal/2'}
+              placeholder={
+                qr
+                  ? '1. asztal; pelda.hu/asztal/1\n2. asztal; pelda.hu/asztal/2'
+                  : 'Lekvár; 599123456789\nMéz; 599123456790'
+              }
               spellCheck={false}
               value={input.text}
               onChange={(event) => onChange({ ...input, text: event.target.value })}
@@ -89,7 +117,7 @@ export function BatchPanel({
             <input
               id="sorminta"
               className="field"
-              placeholder={`pelda.hu/asztal/${PLACEHOLDER}`}
+              placeholder={qr ? `pelda.hu/asztal/${PLACEHOLDER}` : `5991234${PLACEHOLDER}`}
               autoCapitalize="none"
               spellCheck={false}
               value={input.pattern}

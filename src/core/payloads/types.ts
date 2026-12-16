@@ -1,3 +1,4 @@
+import type { BarcodeKind } from '../barcode'
 import type { EncodeOptions, Payload } from '../encode'
 
 export interface Field {
@@ -32,6 +33,7 @@ export interface PayloadType {
   sensitive?: boolean
   encoding?: EncodeOptions
   plain?: boolean
+  barcode?(values: Values): BarcodeKind
   build(values: Values): Payload
   name(values: Values): string
 }

@@ -1,4 +1,5 @@
-import type { Code } from '@/core/create'
+import { readsBack } from '@/core/barcode'
+import type { Printed } from '@/core/create'
 import { type Payload, payloadBytes } from '@/core/encode'
 import { toSvg } from '@/core/render/svg'
 import type { Pixels, Reading } from '@/core/verify'
@@ -53,11 +54,15 @@ function ask(request: Request): Promise<ReaderResponse> {
   })
 }
 
-export async function checkCode(code: Code, payload: Payload): Promise<Reading> {
+export async function checkCode(code: Printed, payload: Payload): Promise<Reading> {
   const modules = code.scene.width
   const scale = modules > 140 ? 4 : modules > 90 ? 6 : 8
   const canvas = await drawSvg(toSvg(code.scene, scale))
   const image = pixelsOf(canvas)
+  if ('barcode' in code) {
+    const clean = readsBack(code.barcode, image)
+    return { clean, rough: clean }
+  }
   const response = await ask({
     task: 'verify',
     image,

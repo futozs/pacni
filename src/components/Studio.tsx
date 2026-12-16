@@ -1,23 +1,15 @@
 'use client'
 
-import {
-  lazy,
-  Suspense,
-  useDeferredValue,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
-import { numberedRows, parseBatch } from '@/core/batch'
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { DIGITS } from '@/core/barcode'
+import { type BatchRow, numberedRows, PLACEHOLDER, parseBatch } from '@/core/batch'
 import { type HistoryEntry, remember } from '@/core/history'
 import { payloadType, type Values } from '@/core/payloads'
 import { parseEditHash } from '@/core/payloads/dynamic'
 import { resolve, type Source } from '@/core/source'
 import { defaultStyle, type QrStyle } from '@/core/style'
 import { makeCode, svgUrl } from '@/lib/code'
-import { svgFor } from '@/lib/export'
+import { realSizeSvg, svgFor } from '@/lib/export'
 import { findLink } from '@/lib/links'
 import { historyStore } from '@/lib/stores'
 import { useReading } from '@/lib/useReading'
@@ -25,22 +17,15 @@ import { BatchExport } from './BatchExport'
 import { BatchPanel, emptyBatch } from './BatchPanel'
 import { DynamicForm } from './DynamicForm'
 import { ExportPanel } from './ExportPanel'
+import { HistoryPanel } from './HistoryPanel'
 import { DetectedNote, Warning } from './Notes'
+import { ScanPanel } from './ScanPanel'
 import { SealedForm } from './SealedForm'
 import { Stage } from './Stage'
+import { StylePanel } from './StylePanel'
 import { type Tab, Tabs } from './Tabs'
 import { TypeForm } from './TypeForm'
 import { TypePicker } from './TypePicker'
-
-const StylePanel = lazy(() =>
-  import('./StylePanel').then((module) => ({ default: module.StylePanel })),
-)
-const HistoryPanel = lazy(() =>
-  import('./HistoryPanel').then((module) => ({ default: module.HistoryPanel })),
-)
-const ScanPanel = lazy(() =>
-  import('./ScanPanel').then((module) => ({ default: module.ScanPanel })),
-)
 
 const EMPTY_MODULES = 33
 
@@ -56,16 +41,24 @@ export function Studio() {
   const [notice, setNotice] = useState('')
   const top = useRef<HTMLElement>(null)
 
+  // The running number fills the digits the prefix leaves free, the check digit comes last.
+  const padding =
+    batch.symbol === 'qr'
+      ? 0
+      : DIGITS[batch.symbol] - 1 - batch.pattern.replace(PLACEHOLDER, '').trim().length
   const rows =
     batch.mode === 'list'
       ? parseBatch(batch.text)
-      : numberedRows(batch.pattern, batch.from, batch.to)
+      : numberedRows(batch.pattern, batch.from, batch.to, padding)
+  const sourceOf = (row: BatchRow): Source =>
+    batch.symbol === 'qr'
+      ? { mode: 'auto', text: row.data, asText: false }
+      : { mode: 'form', type: 'barcode', values: { kind: batch.symbol, number: row.data } }
   const type = payloadType(active)
   const own: Source = type
     ? { mode: 'form', type: active, values: forms[active] ?? {} }
     : { mode: 'auto', text, asText }
-  const source: Source =
-    tab === 'batch' ? { mode: 'auto', text: rows[0]?.data ?? '', asText: false } : own
+  const source: Source = tab === 'batch' ? sourceOf(rows[0] ?? { name: '', data: '' }) : own
   const resolved = resolve(source)
 
   // The check below restarts whenever the code object changes, so its identity must follow the data.
@@ -83,6 +76,8 @@ export function Studio() {
   const plain = ready.status === 'ready' && ready.plain
   const verdict = useReading(code, payload)
   const image = code ? svgUrl(svgFor(code.scene, 1024)) : null
+  const barcode = code && 'barcode' in code ? code.barcode : null
+  const modules = code && ('matrix' in code ? code.matrix.size : code.scene.width)
 
   const [seed, setSeed] = useState('pacni')
   const settled = verdict === 'checking' ? seed : `${name}${payload?.length ?? ''}` || 'pacni'
@@ -146,7 +141,12 @@ export function Studio() {
       return
     }
     setActive('dynamic')
-    saveDynamic({ ...link, target: result.target, saved: result.target })
+    saveDynamic({
+      ...link,
+      target: result.target,
+      saved: result.target,
+      active: String(result.active),
+    })
   })
   useEffect(() => {
     void openEditLink()
@@ -174,17 +174,19 @@ export function Studio() {
               setAsText(false)
             }}
           />
-          {resolved.status === 'ready' &&
-            resolved.kind !== 'form' &&
-            typeof resolved.payload === 'string' && (
-              <DetectedNote
-                kind={resolved.kind}
-                payload={resolved.payload}
-                asText={asText}
-                onAsText={setAsText}
-                onReplace={write}
-              />
-            )}
+          <div className="min-h-11">
+            {resolved.status === 'ready' &&
+              resolved.kind !== 'form' &&
+              typeof resolved.payload === 'string' && (
+                <DetectedNote
+                  kind={resolved.kind}
+                  payload={resolved.payload}
+                  asText={asText}
+                  onAsText={setAsText}
+                  onReplace={write}
+                />
+              )}
+          </div>
         </div>
       )
     }
@@ -215,6 +217,7 @@ export function Studio() {
     )
   }
 
+  const wantsBarcode = tab === 'batch' ? batch.symbol !== 'qr' : active === 'barcode'
   const making = tab === 'create' || tab === 'batch'
 
   return (
@@ -241,10 +244,8 @@ export function Studio() {
               </>
             )}
             {tab === 'batch' && <BatchPanel input={batch} onChange={setBatch} />}
-            <Suspense fallback={<p>Betöltés…</p>}>
-              {tab === 'scan' && <ScanPanel onUse={write} />}
-              {tab === 'history' && <HistoryPanel onOpen={open} />}
-            </Suspense>
+            {tab === 'scan' && <ScanPanel onUse={write} />}
+            {tab === 'history' && <HistoryPanel onOpen={open} />}
             <div role="alert" className="grid gap-2 empty:hidden">
               {made && 'tooLong' in made && (
                 <Warning>
@@ -263,17 +264,25 @@ export function Studio() {
         <section className="studio-code" aria-label="Az elkészült QR-kód">
           <Stage
             image={image}
-            alt={`QR-kód: ${name}`}
+            alt={barcode ? name : `QR-kód: ${name}`}
             seed={seed}
-            modules={code?.matrix.size ?? EMPTY_MODULES}
+            modules={modules ?? EMPTY_MODULES}
+            message={wantsBarcode ? 'Ide kerül a vonalkód' : 'Ide kerül a QR-kód'}
             aspect={code ? code.scene.height / code.scene.width : 1}
           />
           <div className="w-full max-w-sm">
             {tab === 'batch' ? (
-              <BatchExport rows={rows} style={style} />
+              <BatchExport
+                rows={rows}
+                sourceOf={sourceOf}
+                barcode={barcode}
+                qr={batch.symbol === 'qr'}
+                style={style}
+              />
             ) : (
               <ExportPanel
                 scene={code?.scene ?? null}
+                barcode={barcode}
                 name={name}
                 verdict={verdict}
                 adjusted={code !== null && !plain && code.style !== shownStyle}
@@ -284,22 +293,30 @@ export function Studio() {
           </div>
         </section>
 
-        {making && !plain && (
+        {making && !plain && !wantsBarcode && (
           <section className="studio-style panel" aria-label="Megjelenés">
-            <Suspense fallback={<p>Betöltés…</p>}>
-              <StylePanel
-                style={style}
-                preview={image}
-                onChange={(changes) => setStyle((current) => ({ ...current, ...changes }))}
-              />
-            </Suspense>
+            <StylePanel
+              style={style}
+              preview={image}
+              onChange={(changes) => setStyle((current) => ({ ...current, ...changes }))}
+            />
           </section>
         )}
       </main>
       {image && (
         <div className="print-sheet">
-          <img src={image} alt="" />
-          <p>{name}</p>
+          {barcode ? (
+            <img
+              className="real-size"
+              src={svgUrl(realSizeSvg(barcode.scene, barcode.widthMm))}
+              alt=""
+            />
+          ) : (
+            <>
+              <img src={image} alt="" />
+              <p>{name}</p>
+            </>
+          )}
         </div>
       )}
     </>

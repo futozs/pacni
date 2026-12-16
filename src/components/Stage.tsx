@@ -12,12 +12,14 @@ export function Stage({
   seed,
   modules,
   aspect,
+  message,
 }: {
   image: string | null
   alt: string
   seed: string
   modules: number
   aspect: number
+  message: string
 }) {
   const stage = useRef<HTMLDivElement>(null)
   const blot = useRef<HTMLDivElement>(null)
@@ -51,7 +53,7 @@ export function Stage({
         </div>
       ) : (
         <p className="relative max-w-[40%] text-balance text-center text-xl font-bold text-paper">
-          Ide kerül a QR-kód
+          {message}
         </p>
       )}
     </div>

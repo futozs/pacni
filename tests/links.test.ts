@@ -1,58 +1,37 @@
 import { readFileSync } from 'node:fs'
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { checkTarget } from '../worker/target'
+import { PGlite } from '@electric-sql/pglite'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { handle } from '../server/links'
+import { checkTarget } from '../server/target'
 
 const HOST = 'https://qr.futozs.hu'
-const { default: worker } = (await import(`../worker/index${''}.ts`)) as {
-  default: { fetch(request: Request, env: unknown): Promise<Response> }
-}
-
-function fakeD1(db: DatabaseSync) {
-  return {
-    prepare: (sql: string) => ({
-      bind: (...values: SQLInputValue[]) => {
-        const named = Object.fromEntries(values.map((value, index) => [`?${index + 1}`, value]))
-        return {
-          run: async () => ({ meta: { changes: Number(db.prepare(sql).run(named).changes) } }),
-          first: async () => db.prepare(sql).get(named) ?? null,
-        }
-      },
-    }),
-  }
-}
-
-let db: DatabaseSync
-let allowed: boolean
+const db = new PGlite()
 let resolved: string
 
-beforeEach(() => {
-  db = new DatabaseSync(':memory:')
-  db.exec(readFileSync('migrations/0001_links.sql', 'utf8'))
-  allowed = true
+beforeAll(async () => {
+  await db.exec(readFileSync('server/schema.sql', 'utf8'))
+})
+beforeEach(async () => {
+  await db.exec('TRUNCATE links, limits')
   resolved = '1.2.3.4'
   vi.stubGlobal('fetch', async () => Response.json({ Answer: [{ data: resolved }] }))
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const send = (method: string, path: string, init: RequestInit = {}) => {
-  const limiter = { limit: async () => ({ success: allowed }) }
-  return worker.fetch(
+const send = (method: string, path: string, init: RequestInit = {}) =>
+  handle(
     new Request(`${HOST}${path}`, {
       method,
       ...init,
       headers: { Origin: HOST, 'Content-Type': 'application/json', ...init.headers },
     }),
     {
-      DB: fakeD1(db),
-      CREATE_LIMIT: limiter,
-      EDIT_LIMIT: limiter,
-      ASSETS: { fetch: async () => new Response('404') },
+      secret: 'teszt',
+      query: async (text, values) => (await db.query<Record<string, unknown>>(text, values)).rows,
     },
   )
-}
 
-const body = (target: unknown) => ({ body: JSON.stringify({ target }) })
+const body = (target: unknown, active = true) => ({ body: JSON.stringify({ target, active }) })
 const create = async (target = 'https://pelda.hu/a') =>
   (await send('POST', '/api/links', body(target))).json()
 const auth = (key: string) => ({ headers: { Authorization: `Bearer ${key}` } })
@@ -70,7 +49,7 @@ test('létrehozás, átirányítás, módosítás, törlés', async () => {
     ...auth(key),
     ...body('https://uj.hu'),
   })
-  expect(await changed.json()).toEqual({ target: 'https://uj.hu/' })
+  expect(await changed.json()).toEqual({ target: 'https://uj.hu/', active: true })
   expect((await send('GET', `/r/${slug}`)).headers.get('Location')).toBe('https://uj.hu/')
 
   expect((await send('DELETE', `/api/links/${slug}`, auth(key))).status).toBe(200)
@@ -90,26 +69,48 @@ test('kulcs nélkül vagy rossz kulccsal semmi nem látszik és nem változik', 
   expect((await send('GET', `/r/${slug}`)).headers.get('Location')).toBe('https://pelda.hu/a')
 })
 
-test('a kulcs nem kerül az adatbázisba', async () => {
-  const { key } = await create()
-  expect(JSON.stringify(db.prepare('SELECT * FROM links').all())).not.toContain(key)
+test('kikapcsolva nem irányít át, visszakapcsolva igen', async () => {
+  const { slug, key } = await create()
+  const set = (active: boolean) =>
+    send('PUT', `/api/links/${slug}`, { ...auth(key), ...body('https://pelda.hu/a', active) })
+  expect((await set(false)).status).toBe(200)
+  expect((await send('GET', `/r/${slug}`)).status).toBe(404)
+  await set(true)
+  expect((await send('GET', `/r/${slug}`)).status).toBe(302)
 })
 
-test('más oldalról, korláton túl és káros címre nem megy', async () => {
+test('a kulcs és az IP-cím nem kerül az adatbázisba', async () => {
+  const request = { ...body('https://pelda.hu'), headers: { 'x-real-ip': '203.0.113.7' } }
+  const { key } = await (await send('POST', '/api/links', request)).json()
+  const { rows } = await db.query('SELECT * FROM links, limits')
+  expect(rows).toHaveLength(1)
+  expect(JSON.stringify(rows)).not.toContain(key)
+  expect(JSON.stringify(rows)).not.toContain('203.0.113.7')
+})
+
+test('percenként tíz új linket enged egy címről', async () => {
+  const from = (ip: string) => ({ ...body('https://pelda.hu'), headers: { 'x-real-ip': ip } })
+  const statuses: number[] = []
+  for (let i = 0; i < 11; i++) {
+    statuses.push((await send('POST', '/api/links', from('203.0.113.7'))).status)
+  }
+  expect(statuses).toEqual([...Array(10).fill(201), 429])
+  expect((await send('POST', '/api/links', from('203.0.113.8'))).status).toBe(201)
+})
+
+test('más oldalról és káros címre nem megy', async () => {
   const foreign = { ...body('https://pelda.hu'), headers: { Origin: 'https://rossz.hu' } }
   expect((await send('POST', '/api/links', foreign)).status).toBe(403)
   const form = { ...body('https://pelda.hu'), headers: { 'Content-Type': 'text/plain' } }
   expect((await send('POST', '/api/links', form)).status).toBe(415)
   resolved = '0.0.0.0'
   expect((await send('POST', '/api/links', body('https://virus.hu'))).status).toBe(422)
-  allowed = false
-  expect((await send('POST', '/api/links', body('https://pelda.hu'))).status).toBe(429)
-  expect(db.prepare('SELECT count(*) AS n FROM links').get()).toEqual({ n: 0 })
+  expect((await db.query('SELECT 1 FROM links')).rows).toEqual([])
 })
 
 test('a letiltott link nem irányít át', async () => {
   const { slug } = await create()
-  db.prepare('UPDATE links SET blocked = 1').run()
+  await db.exec('UPDATE links SET blocked = TRUE')
   expect((await send('GET', `/r/${slug}`)).status).toBe(404)
 })
 

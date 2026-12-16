@@ -7,21 +7,32 @@ const MESSAGES: Record<string, string> = {
   target: 'Hibás link.',
   malicious: 'Ez a weboldal káros oldalak listáján van.',
   limit: 'Túl sok próbálkozás, várj egy percet.',
+  offline: 'A módosítható QR-kód most nem érhető el.',
   missing: 'Ez a QR-kód már nem létezik.',
+}
+
+export interface LinkState {
+  target: string
+  active: boolean
 }
 
 export class LinkError extends Error {}
 
-async function call<T>(path: string, method: string, key?: string, target?: string): Promise<T> {
+async function call<T>(
+  path: string,
+  method: string,
+  key?: string,
+  state?: Partial<LinkState>,
+): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/links${path}`, {
       method,
       headers: {
         ...(key && { Authorization: `Bearer ${key}` }),
-        ...(target && { 'Content-Type': 'application/json' }),
+        ...(state && { 'Content-Type': 'application/json' }),
       },
-      body: target && JSON.stringify({ target }),
+      body: state && JSON.stringify(state),
     })
   } catch {
     throw new LinkError('Nincs internetkapcsolat.')
@@ -32,21 +43,18 @@ async function call<T>(path: string, method: string, key?: string, target?: stri
 }
 
 export const createLink = (target: string) =>
-  call<OwnedLink & { target: string }>('', 'POST', undefined, target)
+  call<OwnedLink & LinkState>('', 'POST', undefined, { target })
 
-export async function findLink({
-  slug,
-  key,
-}: OwnedLink): Promise<{ target: string } | { error: string }> {
+export async function findLink({ slug, key }: OwnedLink): Promise<LinkState | { error: string }> {
   try {
-    return await call<{ target: string }>(`/${slug}`, 'GET', key)
+    return await call<LinkState>(`/${slug}`, 'GET', key)
   } catch (error) {
     if (!(error instanceof LinkError)) throw error
     return { error: error.message }
   }
 }
 
-export const changeLink = ({ slug, key }: OwnedLink, target: string) =>
-  call<{ target: string }>(`/${slug}`, 'PUT', key, target)
+export const changeLink = ({ slug, key }: OwnedLink, state: LinkState) =>
+  call<LinkState>(`/${slug}`, 'PUT', key, state)
 
 export const deleteLink = ({ slug, key }: OwnedLink) => call(`/${slug}`, 'DELETE', key)

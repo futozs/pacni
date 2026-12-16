@@ -17,6 +17,7 @@
 @layer base {
   html {
     overflow-x: clip;
+    scrollbar-gutter: stable;
     background: var(--color-paper);
     color: var(--color-ink);
     accent-color: var(--color-ink);
@@ -281,7 +282,7 @@
     gap: 0.25rem;
     border-bottom: 3px solid transparent;
     color: var(--color-ink-soft);
-    font-size: 0.8125rem;
+    font-size: min(0.8125rem, 3.4vw);
     font-weight: 600;
     cursor: pointer;
   }
@@ -480,5 +481,10 @@
 
   .print-sheet img {
     width: 9cm;
+  }
+
+  .print-sheet .real-size {
+    width: auto;
+    max-width: none;
   }
 }

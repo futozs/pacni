@@ -2,11 +2,14 @@
 
 import { Download } from 'lucide-react'
 import { useRef, useState } from 'react'
+import type { Barcode } from '@/core/barcode'
 import type { BatchRow } from '@/core/batch'
+import type { Source } from '@/core/source'
 import type { QrStyle } from '@/core/style'
 import { type BatchOutput, runBatch } from '@/lib/batch'
-import { CENTIMETERS, DEFAULT_SIZE, download } from '@/lib/export'
-import { Choice } from './ExportPanel'
+import { download, type SizeUnit } from '@/lib/export'
+import { Choice } from './Choice'
+import { defaultSizeInput, SizeChoice, toSize } from './SizeChoice'
 
 const OUTPUTS: { value: BatchOutput; label: string }[] = [
   { value: 'png', label: 'PNG (ZIP)' },
@@ -14,11 +17,29 @@ const OUTPUTS: { value: BatchOutput; label: string }[] = [
   { value: 'pdf', label: 'PDF (ZIP)' },
   { value: 'sheet', label: 'A4-es ív (PDF)' },
 ]
+const UNITS: Record<BatchOutput, SizeUnit> = {
+  png: 'pixels',
+  svg: 'any',
+  pdf: 'centimeters',
+  sheet: 'centimeters',
+}
 const SHOWN_FAILURES = 10
 
-export function BatchExport({ rows, style }: { rows: BatchRow[]; style: QrStyle }) {
+export function BatchExport({
+  rows,
+  sourceOf,
+  barcode,
+  qr,
+  style,
+}: {
+  rows: BatchRow[]
+  sourceOf(row: BatchRow): Source
+  barcode: Barcode | null
+  qr: boolean
+  style: QrStyle
+}) {
   const [output, setOutput] = useState<BatchOutput>('png')
-  const [centimeters, setCentimeters] = useState(DEFAULT_SIZE.centimeters)
+  const [size, setSize] = useState({ ...defaultSizeInput, pixels: 1024 })
   const [named, setNamed] = useState(false)
   const [done, setDone] = useState<number | null>(null)
   const [failed, setFailed] = useState<string[]>([])
@@ -33,10 +54,11 @@ export function BatchExport({ rows, style }: { rows: BatchRow[]; style: QrStyle 
     try {
       const result = await runBatch({
         rows,
+        sourceOf,
         style,
         output,
-        centimeters,
-        named,
+        size: toSize(size, barcode),
+        named: named && qr,
         cancelled: () => cancelled.current,
         onProgress: setDone,
       })
@@ -46,7 +68,7 @@ export function BatchExport({ rows, style }: { rows: BatchRow[]; style: QrStyle 
       }
       setFailed(result?.failed ?? [])
     } catch (error) {
-      setMessage('Nem sikerült, próbáld kevesebb QR-kóddal.')
+      setMessage('Nem sikerült, próbáld kevesebbel.')
       throw error
     } finally {
       setDone(null)
@@ -62,23 +84,18 @@ export function BatchExport({ rows, style }: { rows: BatchRow[]; style: QrStyle 
           options={OUTPUTS}
           onChange={(value) => setOutput(value)}
         />
-        {(output === 'pdf' || output === 'sheet') && (
-          <Choice
-            label="Méret"
-            value={centimeters}
-            options={CENTIMETERS.map((value) => ({ value, label: `${value} cm` }))}
-            onChange={(value) => setCentimeters(value)}
-          />
-        )}
+        <SizeChoice unit={UNITS[output]} barcode={barcode} value={size} onChange={setSize} />
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={named}
-          onChange={(event) => setNamed(event.target.checked)}
-        />
-        Név a QR-kód alatt
-      </label>
+      {qr && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={named}
+            onChange={(event) => setNamed(event.target.checked)}
+          />
+          Név a QR-kód alatt
+        </label>
+      )}
       {done === null ? (
         <button
           type="button"
@@ -87,28 +104,26 @@ export function BatchExport({ rows, style }: { rows: BatchRow[]; style: QrStyle 
           onClick={() => void run()}
         >
           <Download aria-hidden="true" />
-          {rows.length ? `${rows.length} QR-kód letöltése` : 'Letöltés'}
+          {rows.length ? `${rows.length} ${qr ? 'QR-kód' : 'vonalkód'} letöltése` : 'Letöltés'}
         </button>
       ) : (
-        <div className="grid gap-2">
-          <progress className="w-full" max={rows.length} value={done} aria-label="Készül" />
-          <div className="flex items-center justify-between gap-3">
-            <p>
-              {done + 1} / {rows.length}
-            </p>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                cancelled.current = true
-              }}
-            >
-              Leállítás
-            </button>
-          </div>
+        <div className="flex h-14 items-center gap-3">
+          <progress className="min-w-0 flex-1" max={rows.length} value={done} aria-label="Készül" />
+          <span className="tabular-nums">
+            {done + 1} / {rows.length}
+          </span>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              cancelled.current = true
+            }}
+          >
+            Leállítás
+          </button>
         </div>
       )}
-      <div role="status" className="min-h-6 text-center">
+      <div role="status" className="min-h-12 text-center">
         {message}
         {failed.length > 0 && (
           <p className="text-pen">

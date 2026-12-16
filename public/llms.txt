@@ -1,11 +1,11 @@
 # Pacni
 
-> Free QR code generator that runs entirely in the browser. The codes are static: they contain the data itself, never a redirect, so they cannot expire, be tracked or be switched off. No account, ads or watermark. The interface is in Hungarian.
+> Free QR code and barcode generator at https://qr.futozs.hu. Codes are made in the browser and contain the data itself, so they cannot expire or be tracked. No account, ads or watermark. The interface is in Hungarian.
 
-- Input: any text or link, Wi-Fi, contact (vCard), event (iCalendar), place, email, SMS, phone call, WhatsApp, SEPA transfer (EPC069-12), Bitcoin (BIP21), two-factor secret (otpauth), raw bytes as hex, base64 or a small file
-- Output: PNG, SVG, PDF, JPG, WebP, clipboard, print, ZIP of up to 500 codes
-- Limit: 2953 bytes per code
-- Every code is decoded again in the browser before it can be downloaded
-- There is no HTTP API, because nothing is sent to a server
+- Input: any text or link, Wi-Fi, contact (vCard), event (iCalendar), place, email, SMS, phone call, WhatsApp, social profiles, link page, password-protected message, SEPA transfer (EPC069-12), Bitcoin (BIP21), GS1 Digital Link, two-factor secret (otpauth), raw bytes as hex, base64 or a small file
+- Barcodes: EAN-13, EAN-8, UPC-A, ITF-14, sized by the GS1 General Specifications
+- Output: PNG, JPG, WebP, SVG, PDF, EPS, clipboard, print; in bulk as ZIP or A4 sheets
+- Editable QR codes: optional, they go through a redirect at qr.futozs.hu whose target the owner can change or switch off; scans are not counted
+- Limit: 2953 bytes per QR code
 
 Source code: https://github.com/futozs/pacni

@@ -133,6 +133,11 @@ export function TypeForm({
         </div>
       )}
       {visible.map(input)}
+      {type.id === 'barcode' && (
+        <p className="text-sm text-ink-soft">
+          Bolti termékhez a számot a GS1 Magyarország adja ki.
+        </p>
+      )}
       {folded.length > 0 && <Fold title="További adatok">{folded.map(input)}</Fold>}
     </div>
   )

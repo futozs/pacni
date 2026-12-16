@@ -20,8 +20,8 @@ const KINDS: Record<DetectedKind, string> = {
 
 export function Warning({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-pen p-3">
-      <TriangleAlert aria-hidden="true" className="mt-0.5 flex-none text-pen" />
+    <div className="flex items-center gap-3 rounded-lg border border-pen p-3">
+      <TriangleAlert aria-hidden="true" className="flex-none text-pen" />
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
         {children}
       </div>
@@ -45,9 +45,9 @@ export function DetectedNote({
   const owner = kind === 'link' ? redirectorOf(payload) : null
   const clean = kind === 'link' ? withoutTracking(payload) : payload
   return (
-    <>
+    <div className="grid gap-2">
       {(kind !== 'text' || asText) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <div className="flex min-h-11 items-center justify-between gap-x-3">
           <p>{KINDS[kind]}</p>
           <label className="check">
             <input
@@ -72,6 +72,6 @@ export function DetectedNote({
           </button>
         </Warning>
       )}
-    </>
+    </div>
   )
 }

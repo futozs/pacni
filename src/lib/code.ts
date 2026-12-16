@@ -1,4 +1,4 @@
-import { type Code, createCode } from '@/core/create'
+import { createBarcodeCode, createCode, type Printed } from '@/core/create'
 import { type Payload, payloadLength, TooLongError } from '@/core/encode'
 import type { Resolved } from '@/core/source'
 import { defaultStyle, type QrStyle } from '@/core/style'
@@ -6,7 +6,7 @@ import { svgFor } from '@/lib/export'
 
 type Ready = Extract<Resolved, { status: 'ready' }>
 
-export type Made = { code: Code } | { tooLong: string }
+export type Made = { code: Printed } | { tooLong: string }
 
 const overflow = (payload: Payload, error: TooLongError) => {
   const letters = typeof payload === 'string' ? [...payload].length : payload.length
@@ -15,7 +15,8 @@ const overflow = (payload: Payload, error: TooLongError) => {
 }
 
 export function makeCode(source: Ready, style: QrStyle): Made {
-  const { payload, encoding, plain } = source
+  const { payload, encoding, plain, barcode } = source
+  if (barcode && typeof payload === 'string') return { code: createBarcodeCode(barcode, payload) }
   const attempts = encoding || style.logo ? [encoding] : [undefined, { ecc: 'L' as const }]
   let failure: TooLongError | null = null
   for (const options of attempts) {

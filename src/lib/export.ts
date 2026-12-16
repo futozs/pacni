@@ -12,18 +12,28 @@ export const CENTIMETERS = [2, 3, 4, 5, 6, 8, 10, 15, 20] as const
 export interface Size {
   pixels: number
   centimeters: number
+  // Barcodes have a real size, so their SVG is measured in millimetres too.
+  svgMm?: number
 }
 
 export const DEFAULT_SIZE: Size = { pixels: 2048, centimeters: 5 }
 
-export const sizeUnit = (format: Format) =>
-  format === 'svg' ? null : format === 'pdf' || format === 'eps' ? 'centimeters' : 'pixels'
+export type SizeUnit = 'any' | 'pixels' | 'centimeters'
+
+export const sizeUnit = (format: Format): SizeUnit =>
+  format === 'svg' ? 'any' : format === 'pdf' || format === 'eps' ? 'centimeters' : 'pixels'
 
 const pixelsPerModule = (scene: Scene, pixels: number) =>
   Math.max(1, Math.floor(pixels / Math.max(scene.width, scene.height)))
 
 export const svgFor = (scene: Scene, pixels = DEFAULT_SIZE.pixels) =>
   toSvg(scene, pixelsPerModule(scene, pixels))
+
+export const realSizeSvg = (scene: Scene, widthMm: number) =>
+  toSvg(scene, 1).replace(
+    /" width="[^"]*" height="[^"]*"/,
+    `" width="${widthMm.toFixed(2)}mm" height="${((widthMm * scene.height) / scene.width).toFixed(2)}mm"`,
+  )
 
 // PDF and EPS draw the code as paths, only the logo and the label are embedded as pictures.
 export async function embeddedImages(scene: Scene): Promise<PdfImage[]> {
@@ -63,7 +73,9 @@ export async function exportCode(scene: Scene, format: Format, size = DEFAULT_SI
   const svg = svgFor(scene, size.pixels)
   switch (format) {
     case 'svg':
-      return new Blob([svg], { type: 'image/svg+xml' })
+      return new Blob([size.svgMm ? realSizeSvg(scene, size.svgMm) : svg], {
+        type: 'image/svg+xml',
+      })
     case 'pdf': {
       const { singlePage, toPdf } = await import('@/core/render/pdf')
       const page = singlePage(scene, await embeddedImages(scene), size.centimeters * 10)

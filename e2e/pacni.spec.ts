@@ -4,6 +4,7 @@ import { test as base, type Download, expect, type Page } from '@playwright/test
 import { Resvg } from '@resvg/resvg-js'
 import { unzipSync } from 'fflate'
 import { PNG } from 'pngjs'
+import { readBarcodes } from 'zxing-wasm/reader'
 import { onWhite, readText } from '../src/core/verify'
 
 const test = base.extend<{ guarded: undefined }>({
@@ -36,8 +37,13 @@ const tab = (page: Page, name: string) => page.getByRole('tab', { name }).click(
 const fold = (page: Page, title: string) =>
   page.locator('summary', { hasText: new RegExp(`^${title}$`) }).click()
 
+async function unfold(page: Page) {
+  const button = page.getByRole('button', { name: 'Továbbiak' })
+  if (await button.isVisible()) await button.click()
+}
+
 async function pickType(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Továbbiak' }).click()
+  await unfold(page)
   await page
     .locator('label.type', { hasText: new RegExp(`^${name.replace(/[()]/g, '.')}$`) })
     .click()
@@ -237,6 +243,36 @@ test('tömeggyártás: lista ZIP-ben, sorszámok A4-es íven', async ({ page }) 
   expect(sheet.file.toString('latin1')).toContain('/Count 4 ')
 })
 
+test('vonalkód: ellenőrző szám, valódi méret, tömegben is', async ({ page }) => {
+  await pickType(page, 'Vonalkód')
+  await page.getByLabel('Szám').fill('5901234123458')
+  await page.getByLabel('Szám').blur()
+  await expect(page.getByText('az utolsó számjegynek 7 kellene lennie')).toBeVisible()
+  await page.getByLabel('Szám').fill('590123412345')
+  await expect(good(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pöttyös' })).toHaveCount(0)
+
+  const png = PNG.sync.read((await save(page)).file)
+  const [found] = await readBarcodes(
+    { data: new Uint8ClampedArray(png.data), width: png.width, height: png.height } as ImageData,
+    { formats: ['EAN13'] },
+  )
+  expect(found?.text).toBe('5901234123457')
+  expect((await save(page, 'SVG')).file.toString()).toContain('width="37.29mm"')
+  const pdf = (await save(page, 'PDF')).file.toString('latin1')
+  expect(Number(/MediaBox \[0 0 ([\d.]+)/.exec(pdf)?.[1])).toBeCloseTo((37.29 * 72) / 25.4, 1)
+
+  await tab(page, 'Tömeggyártás')
+  await page.getByLabel('Mi készüljön?').selectOption('EAN-13 (bolti termék)')
+  await page.getByText('Sorszámozás').click()
+  await page.getByLabel(/^Tartalom/).fill('5991234{n}')
+  await page.getByLabel('Eddig').fill('3')
+  const zip = await downloaded(page, () =>
+    page.getByRole('button', { name: '3 vonalkód letöltése' }).click(),
+  )
+  expect(Object.keys(unzipSync(new Uint8Array(zip.file)))).toHaveLength(3)
+})
+
 test('másolás vágólapra', async ({ page }) => {
   await input(page).fill('futozs.hu')
   await expect(good(page)).toBeVisible()
@@ -273,6 +309,13 @@ test('módosítható QR-kód: létrehozás, átirányítás, módosítás más g
   expect(await target()).toBe('https://example.com/masodik')
   await other.close()
 
+  await page.getByRole('button', { name: 'Kikapcsolás' }).click()
+  await expect(page.getByText(/^Kikapcsolva/)).toBeVisible()
+  expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(404)
+  await page.getByRole('button', { name: 'Bekapcsolás' }).click()
+  await expect(page.getByText('Bekapcsolva.')).toBeVisible()
+  expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(302)
+
   page.on('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Törlés', exact: true }).click()
   await expect(page.getByText('Törölve.')).toBeVisible()
@@ -287,7 +330,7 @@ test('jelszavas üzenet és több link a saját oldalán nyílik meg', async ({ 
   const locked = new URL(readPng((await save(page)).file) ?? '')
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('1234')
 
-  await page.locator('label.type', { hasText: 'Több link' }).click()
+  await pickType(page, 'Több link')
   await page.getByLabel('Cím').fill('Kovács Cukrászda')
   await page.getByLabel('Linkek, soronként egy').fill('Étlap; pelda.hu/etlap')
   await expect(good(page)).toBeVisible()
@@ -347,11 +390,13 @@ test('akadálymentes, és nem lóg ki oldalra', async ({ page }) => {
 test('minden típus űrlapja megnyílik, és a lista visszacsukható', async ({ page }) => {
   await page.getByRole('button', { name: 'Továbbiak' }).click()
   const types = page.locator('label.type')
-  await expect(types).toHaveCount(18)
-  for (let index = 1; index < 18; index++) {
+  await expect(types).toHaveCount(19)
+  for (let index = 1; index < 19; index++) {
+    await unfold(page)
     await types.nth(index).click()
-    await expect(page.getByText('Ide kerül a QR-kód')).toBeVisible()
+    await expect(page.getByText(/^Ide kerül a (QR-|vonal)kód$/)).toBeVisible()
   }
+  await unfold(page)
   await page.getByRole('button', { name: 'Kevesebb' }).click()
   await expect(types).toHaveCount(4)
   await expect(page.locator('label.type', { hasText: 'Fájl' })).toBeVisible()
@@ -361,7 +406,8 @@ test('sehol nem szerepel a puszta „kód” szó', async ({ page }) => {
   await page.getByRole('button', { name: 'Továbbiak' }).click()
   const bare = /(?<!QR-)(?<![\p{L}])kód/iu
   const types = page.locator('label.type')
-  for (let index = 0; index < 18; index++) {
+  for (let index = 0; index < 19; index++) {
+    await unfold(page)
     await types.nth(index).click()
     expect(await page.locator('main').innerText()).not.toMatch(bare)
   }

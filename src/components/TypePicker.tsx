@@ -17,6 +17,7 @@ import {
   MapPin,
   MessageCircle,
   MessageSquare,
+  Package,
   Pencil,
   Phone,
   ShieldCheck,
@@ -41,7 +42,8 @@ const ICONS: Record<string, LucideIcon> = {
   locked: Lock,
   euro: Euro,
   bitcoin: Bitcoin,
-  product: Barcode,
+  barcode: Barcode,
+  product: Package,
   twoFactor: ShieldCheck,
   raw: File,
 }
@@ -56,7 +58,7 @@ export function TypePicker({ active, onPick }: { active: string; onPick(id: stri
   const closed = chosen && !first.includes(chosen) ? [...first.slice(0, FIRST - 1), chosen] : first
   return (
     <fieldset>
-      <legend className="heading">Mi legyen a QR-kódban?</legend>
+      <legend className="heading">Válassz típust</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(open ? all : closed).map(({ id, label }) => {
           const Icon = ICONS[id] ?? File
@@ -68,6 +70,10 @@ export function TypePicker({ active, onPick }: { active: string; onPick(id: stri
                 value={id}
                 checked={active === id}
                 onChange={() => onPick(id)}
+                onClick={(event) => {
+                  // Arrow keys fire clicks too, without a pointer: those must not fold the list.
+                  if (event.detail > 0) setOpen(false)
+                }}
               />
               <Icon aria-hidden="true" />
               {label}

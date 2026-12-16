@@ -20,6 +20,7 @@ export function DynamicForm({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
   const { target = '', saved = '', slug, key } = values
+  const active = values.active !== 'false'
   const owned = slug && key ? { slug, key } : null
 
   const run = async (task: () => Promise<string>) => {
@@ -39,10 +40,18 @@ export function DynamicForm({
     run(async () => {
       const link = normalizeLink(target)
       const result = owned
-        ? { ...owned, ...(await changeLink(owned, link)) }
+        ? { ...owned, ...(await changeLink(owned, { target: link, active })) }
         : await createLink(link)
-      onSaved({ ...result, saved: result.target })
-      return owned ? 'Módosítva.' : 'Elkészült. Az előzményekből bármikor módosíthatod.'
+      onSaved({ ...result, saved: result.target, active: String(result.active) })
+      return owned ? 'Módosítva.' : 'Elkészült. Az Előzményekben bármikor megtalálod.'
+    })
+
+  const toggle = () =>
+    run(async () => {
+      if (!owned) throw new Error('unreachable')
+      const state = await changeLink(owned, { target: saved, active: !active })
+      onSaved({ ...values, saved: state.target, active: String(state.active) })
+      return state.active ? 'Bekapcsolva.' : 'Kikapcsolva, beolvasáskor nem nyílik meg semmi.'
     })
 
   return (
@@ -69,7 +78,7 @@ export function DynamicForm({
           onChange={(event) => onChange({ ...values, target: event.target.value })}
         />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className={owned ? 'grid grid-cols-2 gap-2' : 'grid'}>
         <button
           type="submit"
           className="button button-main"
@@ -79,6 +88,9 @@ export function DynamicForm({
         </button>
         {owned && (
           <>
+            <button type="button" className="button" disabled={busy} onClick={toggle}>
+              {active ? 'Kikapcsolás' : 'Bekapcsolás'}
+            </button>
             <button
               type="button"
               className="button"
@@ -89,7 +101,7 @@ export function DynamicForm({
                 })
               }
             >
-              Szerkesztőlink másolása
+              Szerkesztőlink
             </button>
             <button
               type="button"
@@ -109,6 +121,11 @@ export function DynamicForm({
           </>
         )}
       </div>
+      <p className="text-sm text-ink-soft">
+        A QR-kódba egy qr.futozs.hu köztes link kerül, és az visz tovább a te oldaladra. Itt
+        bármikor átírhatod, hová vigyen, vagy kikapcsolhatod. Ha a qr.futozs.hu egyszer megszűnik,
+        ezek a QR-kódok sem működnek tovább, erre nem vállalunk garanciát.
+      </p>
       <p role="status" className={message?.bad ? 'font-semibold text-pen' : undefined}>
         {message?.text}
       </p>

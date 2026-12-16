@@ -1,3 +1,4 @@
+import { barcode } from './barcode'
 import { contact, event } from './contact'
 import { dynamic } from './dynamic'
 import { linkPage, locked } from './hosted'
@@ -13,6 +14,7 @@ import { twoFactor, wifi } from './wifi'
 export const payloadTypes: PayloadType[] = [
   wifi,
   contact,
+  barcode,
   event,
   place,
   email,

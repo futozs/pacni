@@ -1,23 +1,14 @@
 'use client'
 
 import { Check, Copy, Download, Printer, Share2 } from 'lucide-react'
-import { type ReactNode, useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import type { Barcode } from '@/core/barcode'
 import type { Scene } from '@/core/render/scene'
 import { fileName } from '@/core/source'
-import {
-  CENTIMETERS,
-  copyImage,
-  DEFAULT_SIZE,
-  download,
-  exportCode,
-  FORMATS,
-  type Format,
-  PIXELS,
-  type Size,
-  sizeUnit,
-} from '@/lib/export'
+import { copyImage, download, exportCode, FORMATS, type Format, sizeUnit } from '@/lib/export'
 import type { Verdict } from '@/lib/useReading'
-import { Warning } from './Notes'
+import { Choice } from './Choice'
+import { defaultSizeInput, SizeChoice, toSize } from './SizeChoice'
 
 const noop = () => () => {}
 
@@ -31,40 +22,46 @@ function useCanShare() {
   )
 }
 
-export function Choice<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
+function Reading({
+  verdict,
+  adjusted,
+  onFix,
 }: {
-  label: string
-  value: T
-  options: readonly { value: T; label: ReactNode }[]
-  onChange(value: T): void
+  verdict: Verdict
+  adjusted: boolean
+  onFix(): void
 }) {
-  return (
-    <label className="grid flex-1 gap-1 text-left text-sm font-semibold">
-      {label}
-      <select
-        className="field"
-        value={value}
-        onChange={(event) => {
-          const chosen = options.find((option) => String(option.value) === event.target.value)
-          if (chosen) onChange(chosen.value)
-        }}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
+  switch (verdict) {
+    case 'checking':
+      return null
+    case 'bad':
+      return (
+        <>
+          <span className="font-semibold text-pen">Ez a stílus nem olvasható.</span>
+          <button type="button" className="button" onClick={onFix}>
+            Javítás
+          </button>
+        </>
+      )
+    case 'dense':
+      return 'Sok adat van benne, legalább 10 cm-esre nyomtasd.'
+    case 'unknown':
+      return 'Próbáld ki a telefonoddal, mielőtt kinyomtatod.'
+    case 'good':
+      return adjusted ? (
+        'Sötétebb színnel, hogy beolvasható legyen.'
+      ) : (
+        <>
+          <Check aria-hidden="true" />
+          <span>Beolvasható</span>
+        </>
+      )
+  }
 }
 
 export function ExportPanel({
   scene,
+  barcode,
   name,
   verdict,
   adjusted,
@@ -72,6 +69,7 @@ export function ExportPanel({
   onExported,
 }: {
   scene: Scene | null
+  barcode: Barcode | null
   name: string
   verdict: Verdict
   adjusted: boolean
@@ -79,22 +77,17 @@ export function ExportPanel({
   onExported(): void
 }) {
   const [format, setFormat] = useState<Format>('png')
-  const [size, setSize] = useState<Size>(DEFAULT_SIZE)
+  const [size, setSize] = useState(defaultSizeInput)
   const [result, setResult] = useState<{ scene: Scene | null; text: string } | null>(null)
   const message = result?.scene === scene ? result?.text : null
   const canShare = useCanShare()
-  const unit = sizeUnit(format)
 
-  if (scene && verdict === 'bad') {
-    return (
-      <Warning>
-        <p>Ezzel a stílussal nem olvasható.</p>
-        <button type="button" className="button" onClick={onFix}>
-          Javítás
-        </button>
-      </Warning>
-    )
+  // The last result stays on screen during the next check, so the text does not flicker.
+  const [steady, setSteady] = useState({ verdict, adjusted })
+  if (verdict !== 'checking' && (steady.verdict !== verdict || steady.adjusted !== adjusted)) {
+    setSteady({ verdict, adjusted })
   }
+  const blocked = !scene || steady.verdict === 'bad'
 
   const run = async (task: (scene: Scene) => Promise<string>) => {
     if (!scene) return
@@ -117,30 +110,18 @@ export function ExportPanel({
           options={FORMATS.map((id) => ({ value: id, label: id.toUpperCase() }))}
           onChange={(value) => setFormat(value)}
         />
-        {unit === 'pixels' && (
-          <Choice
-            label="Méret"
-            value={size.pixels}
-            options={PIXELS.map((value) => ({ value, label: `${value} px` }))}
-            onChange={(pixels) => setSize({ ...size, pixels })}
-          />
-        )}
-        {unit === 'centimeters' && (
-          <Choice
-            label="Méret"
-            value={size.centimeters}
-            options={CENTIMETERS.map((value) => ({ value, label: `${value} cm` }))}
-            onChange={(centimeters) => setSize({ ...size, centimeters })}
-          />
-        )}
+        <SizeChoice unit={sizeUnit(format)} barcode={barcode} value={size} onChange={setSize} />
       </div>
       <button
         type="button"
         className="button button-main button-large"
-        disabled={!scene}
+        disabled={blocked}
         onClick={() =>
           run(async (current) => {
-            download(await exportCode(current, format, size), fileName(name, format))
+            download(
+              await exportCode(current, format, toSize(size, barcode)),
+              fileName(name, format),
+            )
             return 'Letöltve.'
           })
         }
@@ -152,7 +133,7 @@ export function ExportPanel({
         <button
           type="button"
           className="button"
-          disabled={!scene}
+          disabled={blocked}
           onClick={() =>
             run(async (current) => {
               await copyImage(current)
@@ -166,7 +147,7 @@ export function ExportPanel({
         <button
           type="button"
           className="button"
-          disabled={!scene}
+          disabled={blocked}
           onClick={() => {
             window.print()
             onExported()
@@ -179,7 +160,7 @@ export function ExportPanel({
           <button
             type="button"
             className="button"
-            disabled={!scene}
+            disabled={blocked}
             onClick={() =>
               run(async (current) => {
                 const file = new File([await exportCode(current, 'png')], fileName(name, 'png'), {
@@ -195,21 +176,11 @@ export function ExportPanel({
           </button>
         )}
       </div>
-      <div role="status" className="min-h-6 text-balance text-center">
-        {message ??
-          (scene && (
-            <>
-              {verdict === 'good' && !adjusted && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Check aria-hidden="true" />
-                  Beolvasható
-                </span>
-              )}
-              {verdict === 'good' && adjusted && 'Sötétebb színnel, hogy beolvasható legyen.'}
-              {verdict === 'dense' && 'Sok adat van benne, legalább 10 cm-esre nyomtasd.'}
-              {verdict === 'unknown' && 'Próbáld ki a telefonoddal, mielőtt kinyomtatod.'}
-            </>
-          ))}
+      <div
+        role="status"
+        className="flex h-12 items-center justify-center gap-1.5 text-balance text-center leading-tight"
+      >
+        {message ?? (scene && <Reading {...steady} onFix={onFix} />)}
       </div>
     </div>
   )

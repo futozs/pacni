@@ -1,19 +1,20 @@
 import { type BatchRow, uniqueNames } from '@/core/batch'
 import type { PdfImage } from '@/core/render/pdf'
 import type { Scene } from '@/core/render/scene'
-import { fileName, resolve } from '@/core/source'
+import { fileName, resolve, type Source } from '@/core/source'
 import type { QrStyle } from '@/core/style'
 import { makeCode } from './code'
-import { DEFAULT_SIZE, embeddedImages, exportCode } from './export'
+import { embeddedImages, exportCode, type Size } from './export'
 import { checkCode } from './reader'
 
 export type BatchOutput = 'png' | 'svg' | 'pdf' | 'sheet'
 
 export interface BatchJob {
   rows: BatchRow[]
+  sourceOf(row: BatchRow): Source
   style: QrStyle
   output: BatchOutput
-  centimeters: number
+  size: Size
   named: boolean
   cancelled(): boolean
   onProgress(done: number): void
@@ -59,7 +60,7 @@ async function createZip() {
 }
 
 export async function runBatch(job: BatchJob): Promise<BatchResult | null> {
-  const { rows, output, centimeters, named } = job
+  const { rows, output, size, named } = job
   const failed: string[] = []
   const extension = output === 'sheet' ? 'pdf' : output
   const names = uniqueNames(rows.map((row) => fileName(row.name, extension)))
@@ -74,7 +75,7 @@ export async function runBatch(job: BatchJob): Promise<BatchResult | null> {
     let item = finished.get(key)
     if (item === undefined) {
       const style: QrStyle = named ? { ...job.style, frame: 'text', label: row.name } : job.style
-      const source = resolve({ mode: 'auto', text: row.data, asText: false })
+      const source = resolve(job.sourceOf(row))
       const made = source.status === 'ready' ? makeCode(source, style) : null
       if (source.status === 'ready' && made && 'code' in made) {
         const reading = await checkCode(made.code, source.payload)
@@ -88,7 +89,6 @@ export async function runBatch(job: BatchJob): Promise<BatchResult | null> {
       continue
     }
     if (zip) {
-      const size = { ...DEFAULT_SIZE, pixels: 1024, centimeters }
       const blob = await exportCode(item.scene, extension, size)
       const bytes = new Uint8Array(await blob.arrayBuffer())
       zip.add(names[index] ?? `${index}.${extension}`, bytes, extension === 'svg')
@@ -96,9 +96,9 @@ export async function runBatch(job: BatchJob): Promise<BatchResult | null> {
   }
 
   if (failed.length === rows.length) return { file: null, name: '', failed }
-  if (zip) return { file: zip.finish(), name: 'pacni-qr-kodok.zip', failed }
+  if (zip) return { file: zip.finish(), name: 'pacni.zip', failed }
   const { sheetPages, toPdf } = await import('@/core/render/pdf')
-  const pdf = toPdf(sheetPages(placed, centimeters * 10))
+  const pdf = toPdf(sheetPages(placed, size.centimeters * 10))
   const file = new Blob([pdf.slice().buffer], { type: 'application/pdf' })
   return { file, name: 'pacni-a4.pdf', failed }
 }

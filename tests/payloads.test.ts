@@ -310,5 +310,6 @@ test.each(samples)('%s: ami a kódba kerül, az jön vissza', (id, values) => {
 
 test('minden adattípushoz van visszaolvasó minta', async () => {
   const { payloadTypes } = await import('@/core/payloads')
-  expect(samples.map(([id]) => id).sort()).toEqual(payloadTypes.map(({ id }) => id).sort())
+  const ids = payloadTypes.filter((entry) => !entry.barcode).map(({ id }) => id)
+  expect(samples.map(([id]) => id).sort()).toEqual(ids.sort())
 })
