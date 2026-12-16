@@ -370,7 +370,8 @@ test('akadálymentes, és nem lóg ki oldalra', async ({ page }) => {
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
-    expect(overflow).toBe(0)
+    // Negative where a classic scrollbar has its place reserved.
+    expect(overflow).toBeLessThanOrEqual(0)
   }
   await input(page).fill('https://bit.ly/a')
   await expect(good(page)).toBeVisible()
