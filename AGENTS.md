@@ -55,6 +55,6 @@ Next.js (App Router, `output: 'export'`, React Compiler), React, TypeScript stri
 ## Conventions
 
 - English identifiers and commits, Hungarian interface text and test names
-- Work directly on `main`, no other branches. Conventional commits, no attribution lines
+- Work directly on `main`, no other branches. Every push to `main` goes live on https://qr.futozs.hu through Vercel, so run `bun run ci` first. Conventional commits, no attribution lines
 - New data types follow `.claude/skills/uj-adattipus/SKILL.md`
 - Never build SVG or HTML from unescaped input; never use `dangerouslySetInnerHTML`
