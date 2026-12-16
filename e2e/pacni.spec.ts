@@ -399,7 +399,8 @@ test('minden típus űrlapja megnyílik, és a lista visszacsukható', async ({ 
   await unfold(page)
   await page.getByRole('button', { name: 'Kevesebb' }).click()
   await expect(types).toHaveCount(4)
-  await expect(page.locator('label.type', { hasText: 'Fájl' })).toBeVisible()
+  await expect(types).toHaveText(['URL / bármi', 'Wi-Fi', 'Vonalkód', 'Módosítható'])
+  await expect(page.getByRole('button', { name: 'Továbbiak: Fájl' })).toBeVisible()
 })
 
 test('sehol nem szerepel a puszta „kód” szó', async ({ page }) => {

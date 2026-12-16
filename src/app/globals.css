@@ -232,6 +232,11 @@
     white-space: nowrap;
   }
 
+  /* An odd last one fills its row instead of leaving a hole. */
+  .type:last-child:nth-child(odd):not(:nth-child(4n + 1)) {
+    grid-column: span 2;
+  }
+
   .chip:has(:checked),
   .type:has(:checked) {
     border-color: var(--color-ink);

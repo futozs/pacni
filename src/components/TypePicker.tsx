@@ -54,13 +54,12 @@ const FIRST = 4
 export function TypePicker({ active, onPick }: { active: string; onPick(id: string): void }) {
   const [open, setOpen] = useState(false)
   const first = all.slice(0, FIRST)
-  const chosen = all.find(({ id }) => id === active)
-  const closed = chosen && !first.includes(chosen) ? [...first.slice(0, FIRST - 1), chosen] : first
+  const other = all.slice(FIRST).find(({ id }) => id === active)
   return (
     <fieldset>
       <legend className="heading">Válassz típust</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {(open ? all : closed).map(({ id, label }) => {
+        {(open ? all : first).map(({ id, label }) => {
           const Icon = ICONS[id] ?? File
           return (
             <label key={id} className="type">
@@ -83,11 +82,11 @@ export function TypePicker({ active, onPick }: { active: string; onPick(id: stri
       </div>
       <button
         type="button"
-        className="button button-quiet mt-2 w-full"
+        className={`button mt-2 w-full ${other && !open ? 'button-main' : 'button-quiet'}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? 'Kevesebb' : 'Továbbiak'}
+        {open ? 'Kevesebb' : other ? `Továbbiak: ${other.label}` : 'Továbbiak'}
         <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
       </button>
     </fieldset>

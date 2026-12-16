@@ -123,8 +123,9 @@ export function DynamicForm({
       </div>
       <p className="text-sm text-ink-soft">
         A QR-kódba egy qr.futozs.hu köztes link kerül, és az visz tovább a te oldaladra. Itt
-        bármikor átírhatod, hová vigyen, vagy kikapcsolhatod. Ha a qr.futozs.hu egyszer megszűnik,
-        ezek a QR-kódok sem működnek tovább, erre nem vállalunk garanciát.
+        bármikor átírhatod, hová vigyen, vagy kikapcsolhatod. Nem követjük, ki olvassa be. Ha a
+        qr.futozs.hu egyszer megszűnik, ezek a QR-kódok sem működnek tovább, erre nem vállalunk
+        garanciát.
       </p>
       <p role="status" className={message?.bad ? 'font-semibold text-pen' : undefined}>
         {message?.text}

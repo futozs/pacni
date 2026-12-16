@@ -13,8 +13,9 @@ import { twoFactor, wifi } from './wifi'
 
 export const payloadTypes: PayloadType[] = [
   wifi,
-  contact,
   barcode,
+  dynamic,
+  contact,
   event,
   place,
   email,
@@ -23,7 +24,6 @@ export const payloadTypes: PayloadType[] = [
   whatsapp,
   social,
   linkPage,
-  dynamic,
   locked,
   euroTransfer,
   bitcoin,
