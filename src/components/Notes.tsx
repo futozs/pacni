@@ -51,7 +51,7 @@ export function DetectedNote({
         {(kind !== 'text' || asText) && (
           <button
             type="button"
-            className="button button-quiet -ml-3 sm:ml-0"
+            className="button button-quiet -ml-3"
             onClick={() => onAsText(!asText)}
           >
             {asText ? 'Mégis felismerjük' : 'Inkább sima szövegként'}

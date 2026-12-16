@@ -27,7 +27,7 @@ const FORMAT_LABELS: Record<Format, string> = {
 const VERDICTS: Record<Exclude<Verdict, 'bad'>, string> = {
   checking: 'Kipróbáljuk…',
   good: 'Kipróbáltuk, be lehet olvasni.',
-  dense: 'Működik, de sok adat van benne. Nagyban nyomtasd ki, legalább 5 centisre.',
+  dense: 'Működik, de sok adat van benne. Nagyban nyomtasd ki, legalább 10 centisre.',
   unknown: 'Nem tudtuk kipróbálni. Olvasd be a telefonoddal, mielőtt kinyomtatod.',
 }
 
@@ -59,17 +59,19 @@ export function ExportPanel({
   onExported(): void
 }) {
   const [size, setSize] = useState<number>(DEFAULT_SIZE)
-  const [message, setMessage] = useState('')
+  const [result, setResult] = useState<{ scene: Scene | null; text: string } | null>(null)
+  const message = result?.scene === scene ? result?.text : null
   const canShare = useCanShare()
   const blocked = !scene || verdict === 'bad'
 
   const run = async (task: () => Promise<string>) => {
     try {
-      setMessage(await task())
+      const text = await task()
+      setResult({ scene, text })
       onExported()
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
-      setMessage('Ez most nem sikerült. Próbáld meg a Letöltés gombbal.')
+      setResult({ scene, text: 'Ez most nem sikerült. Próbáld meg a Letöltés gombbal.' })
     }
   }
 
